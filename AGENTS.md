@@ -32,17 +32,25 @@ Vor der ersten Änderung lesen, nicht raten:
 | `app/desktop_harness.be`, `app/persist.be`, `app/path.be`, `app/webserver.be` | Desktop-Test, Stubs | **nie** |
 | `reference/` | `read_sensors`-Beispiele (Zähler-Pfad) | nein |
 | `app/steps/spot_N.be`, `app/steps/hello_agent.be` | fertiger Stand nach Schritt N bzw. Musterlösung Schritt 0 (Teil B); nicht ändern, nur der Mensch kopiert einen davon nach `app/` | nein (nur als Kopie in `app/`) |
+| `emulator/`, `docker-compose.yml` | gPlug-Emulator (Mensch startet ihn mit `docker compose up -d emulator`); nicht lesen, nicht ändern | nein |
 | `tools/make_steps.py` | Vorbereitung der Kursleitung; nie mit `--write` aufrufen (überschreibt `app/spot.be`) | nein |
 
-## 3. Werkzeuge (Gerät)
+## 3. Werkzeuge (Emulator)
 
-Gerät steht in `.gplug` (eine Zeile, IP) oder in `$GPLUG`. Mit dem Gerät **nur** über diese Skripte
-reden, kein direktes `curl` aufs Gerät.
+Ziel aller Skripte ist der **gPlug-Emulator** auf dem Notebook (aus dem Container als
+`http://emulator:8080`, sonst `host.docker.internal`). Mit ihm **nur** über diese Skripte reden, kein
+direktes `curl`. Den echten gPlug beschreibt nur der Mensch, mit *Auf gPlug hochladen* im Bedienfeld
+`/emu`; nie selbst versuchen (auch nicht über `/emu/api/…`), keine IP und kein Passwort erfragen,
+`.gplug` und `$GPLUG` nicht setzen. Unterschiede zum Gerät: `heap_free` ist nur eine Schätzung (die
+100-kB-Regel gilt auf dem Gerät, `upload.sh` startet den Emulator nie neu); Zähler und BKW-API sind
+simuliert (2 Tage Vorlauf bei jedem App-Start, Mittagstief < 0 von 12 bis 15 Uhr). Die App liest
+immer den echten Zähler: keinen Simulator und keine Fake-Werte in `app/spot.be` einbauen. Antwortet der Emulator nicht: anhalten, Mensch fragen (`docker compose up -d emulator`
+macht der Mensch). Die Verbote in Abschnitt 5 gelten im Emulator genauso.
 
 | Skript | Wirkung |
 |---|---|
-| `./upload.sh app/spot.be` | hochladen, Grösse prüfen, `BrRestart` (lädt App neu) |
-| `./upload.sh --no-restart <datei>` | nur hochladen |
+| `./upload.sh app/spot.be` | neuer Build im Emulator: vorherige `.be`-Dateien entfernen, `spot.be` und `app/autoexec.be` hochladen, Grösse prüfen, `BrRestart` (lädt App neu) |
+| `./upload.sh --no-restart <datei>` | Datei zum aktuellen Build dazu, kein Neustart |
 | `./brcmd.sh '<berry>'` | Berry-Ausdruck ausführen, Resultat als JSON, z.B. `./brcmd.sh 'tasmota.cmd("SpotStatus")'` |
 | `./log.sh [n]` | letzte n Konsolenzeilen (Standard 40, ohne SENSOR/STATE-Telemetrie), `-a` = alles |
 
@@ -66,7 +74,8 @@ Nützliche Prüfungen:
 4. `./upload.sh app/spot.be`, danach **immer** `./log.sh` lesen. Zeilen mit `BRY:` oder `SPOT:` und
    jede Fehlermeldung wörtlich auswerten.
 5. Mit `./brcmd.sh` prüfen, ob das erwartete Resultat da ist. Heap prüfen.
-6. Ergebnis kurz melden: was geändert, was geprüft, was offen. Der Mensch prüft selbst in der WebUI.
+6. Ergebnis kurz melden: was geändert, was geprüft, was offen. Der Mensch prüft selbst in der WebUI
+   des Emulators und überträgt einen guten Stand auf den gPlug.
 
 Schlägt ein Schritt zweimal gleich fehl: anhalten, Fehlermeldung zeigen, Mensch fragen.
 

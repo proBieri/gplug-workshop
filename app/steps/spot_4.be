@@ -1,18 +1,17 @@
-#- spot.be — gPlug Spot-Einspeisung, Referenz-App v0.15.0
+#- spot.be — gPlug Spot-Einspeisung, Referenz-App v0.16.0
    Tasmota >= 15.3.0, ESP32-C3.
 
    Funktionen
      F1  BKW-Einspeisepreise laden (stündlicher Cron, nur wenn Preise fehlen), 2-Byte-Ringpuffer
-     F2  Einspeisezähler alle 15 min lesen (Smart Meter oder Simulator), Differenz speichern.
-         Simulator: Leistung Po, Vortage mit Fake-Daten, Mittagstief < 0, Zeitraffer (sim_tick)
+     F2  Einspeisezähler (Smart Meter) alle 15 min lesen, Differenz speichern
      F3  WebUI: 3 Tage mit Stundenwerten. Oben Einspeisung (Balken) + Spotpreis (Linie),
          unten Vergütung CHF/h mit Summe. Jetzt-Marke, Cursor mit Werten. Chart über /spot.svg,
          nicht im 2.3-s-Refresh
      F4  Tageszeile in /spot_YYYY-MM.csv, max. 2 Monatsdateien
-     F5  Command SpotPrices [15] — nächste 10 h als JSON
+     F5  Command SpotPrices [60] — nächste 10 h als JSON (¼ h, mit 60 Stundenmittel)
 
    Laden:  Br load("spot")     oder   load("spot") in autoexec.be
-   Test:   SpotStatus, SpotFetch, SpotFetch file, SpotTick, SpotPrices, SpotPrices 15
+   Test:   SpotStatus, SpotFetch, SpotFetch file, SpotTick, SpotPrices, SpotPrices 60
 
    Zeit: alle Zeitstempel intern als "lokale Epoche" (tasmota.rtc("local")).
    Tag = lokale Mitternacht, Slot = Viertelstunde 0..99 (DST-Tage haben 92/100).
@@ -21,19 +20,16 @@
 -#
 
 import string
-import math
 import json
 import persist
 import path
 
-var SPOT_VERSION = "0.15.0"     # gleich wie VERSION; Titelzeile, Log und WebUI
+var SPOT_VERSION = "0.16.0"     # gleich wie VERSION; Titelzeile, Log und WebUI
 
 # ============================ Konfiguration ============================
 spot_cfg = {
-  "sim": true,                 # true: Zähler-Simulator statt Smart Meter (Workshop ohne Meter)
   "meter_path": ["z", "Eo"],   # JSON-Pfad zum Einspeisezähler in tasmota.read_sensors()
   "url": "https://api.bkw.ch/api/dyntariffs/v1/Tariffs/energyreturn",
-  "sim_tick": 15,              # Simulator-Takt in Minuten: 15 = Echtzeit, 5 = Zeitraffer (jeder Takt = 1/4 h)
   "days": 4,                   # Tage im Ringpuffer (heute, morgen, gestern, vorgestern)
   "csv_dir": "/",              # Ablage der CSV-Dateien
   "dl_file": "/spot_dl.json",  # letzte BKW-Antwort (Download landet im Flash, nicht im RAM)
@@ -42,10 +38,8 @@ spot_cfg = {
 }
 
 # ============================ Zeit-Helfer ===============================
-# spot_ofs: Versatz der Simulator-Zeit zur echten Zeit in Sekunden (Zeitraffer, sonst 0).
 # Alle Teile der App fragen die Zeit über spot_now(), damit Chart, Slots und Abruf dieselbe Zeit sehen.
-spot_ofs = 0
-def spot_now()          return tasmota.rtc("local") + spot_ofs end
+def spot_now()          return tasmota.rtc("local") end
 def spot_day(t)         return t - (t % 86400) end          # lokale Mitternacht
 def spot_slot(t)        return (t % 86400) / 900 end         # Viertelstunde 0..99
 def spot_round(x)       return x >= 0 ? int(x + 0.5) : int(x - 0.5) end
@@ -148,7 +142,6 @@ end
 # ============================ App ======================================
 class SpotApp
   var cfg, store
-  var sim_cnt              # Simulator-Zählerstand kWh
   var cnt, cnt_t           # letzter Zählerstand kWh (real) und Zeitpunkt (lokal)
   var last_fetch           # Text für UI / SpotStatus
   var tz_warn              # Zeitzonen-Warnung (String) oder nil, stündlich geprüft
@@ -163,7 +156,6 @@ class SpotApp
   def init(cfg)
     self.cfg = cfg
     self.store = SpotStore(cfg["days"])
-    self.sim_cnt = 1000.0
     self.last_fetch = "noch kein Abruf"
     self.busy = false
     self.time_tries = 0
@@ -180,16 +172,9 @@ class SpotApp
     end
     self.tz_warn = spot_tz_warn()
     if self.tz_warn != nil log("SPOT: " + self.tz_warn, 2) end
-    var tick = self.sim_lapse() ? cfg["sim_tick"] : 15
-    tasmota.add_cron(string.format("0 */%d * * * *", tick), /-> self.on_quarter(), "spot_q")
+    tasmota.add_cron("0 */15 * * * *", /-> self.on_quarter(), "spot_q")
     tasmota.add_cron("0 5 * * * *", /-> self.on_hour(), "spot_h")
     tasmota.when_network_up(/-> self.on_net())
-    if cfg["sim"] && spot_time_ok() self.sim_backfill() end
-  end
-
-  # Zeitraffer aktiv? Nur im Simulator und wenn der Takt nicht Echtzeit (15 min) ist.
-  def sim_lapse()
-    return self.cfg["sim"] && self.cfg["sim_tick"] != 15
   end
 
   # ---------------------------------------------------------------- F1
@@ -207,9 +192,6 @@ class SpotApp
         tasmota.set_timer(2000, /-> self.on_time(), "spot_t")
       end
       return
-    end
-    if self.cfg["sim"] && self.store.count(self.store.energy, spot_day(spot_now())) == 0
-      self.sim_backfill()                          # beim init war die Zeit noch ungültig
     end
     self.fetch_if_needed()
   end
@@ -275,7 +257,6 @@ class SpotApp
     if n > 0
       self.last_fetch = string.format("%d Werte um %s", n, tasmota.strftime("%H:%M", spot_now()))
     end
-    if self.cfg["sim"] self.sim_fill_prices() end     # auch ohne Netz: Chart zeigt Fake-Preise
     self.data_changed()
     log(string.format("SPOT: fetch %s, heap %d -> %d kB", self.last_fetch, heap0, tasmota.memory("heap_free")), 2)
     self.busy = false
@@ -292,62 +273,9 @@ class SpotApp
     tasmota.gc()
     if n > 0
       self.last_fetch = string.format("%d Werte aus %s", n, name)
-      if self.cfg["sim"] self.sim_fill_prices() end
       self.data_changed()
     end
     return n
-  end
-
-  # Simulator: Preise so ergänzen, dass das 3-Tage-Chart am Workshop-Abend voll ist.
-  #   heute:   fehlende Slots aus dem Folgetag (BKW liefert ab ca. 17 Uhr nur noch diesen),
-  #            sonst Fake-Preis; dazu immer ein Mittagstief < 0 von 12 bis 15 Uhr (Testfall Schritt 2)
-  #   Vortage: ganz mit Fake-Preisen, wenn sie leer sind
-  # Fake-Preise liegen auf dem Niveau der echten Preise (sim_base), damit es um Mitternacht keinen
-  # Sprung gibt.
-  def sim_fill_prices()
-    var key = spot_day(spot_now())
-    var base = self.sim_base(key)
-    for s:0..95
-      if self.store.price(key, s) == nil
-        var p = self.store.price(key + 86400, s)
-        self.store.set_price(key, s, p != nil ? p : self.sim_price(key + s * 900, base, 0))
-      end
-    end
-    for s:48..59
-      self.store.set_price(key, s, self.sim_price(key + s * 900, base, base + 800))   # 13:30 ca. -8 Rp
-    end
-    for d:1..2
-      var k = key - d * 86400
-      if self.store.count(self.store.prices, k) > 0 continue end
-      var dip = d == 2 ? base + 500 : base * 6 / 10                                   # vorgestern < 0
-      for s:0..95 self.store.set_price(k, s, self.sim_price(k + s * 900, base, dip)) end
-    end
-    if string.find(self.last_fetch, "(Sim)") < 0 self.last_fetch += ", Mittagstief und Vortage (Sim)" end
-  end
-
-  # Grundpreis der Fake-Kurve: Mittel der echten Preise von heute (ohne Mittagstief-Slots) bzw.
-  # morgen, minus 2.8 Rp (Mittel der Spitzen). Ohne echte Preise 9 Rp.
-  def sim_base(key)
-    for k: [key, key + 86400]
-      var sum = 0
-      var n = 0
-      for s:0..95
-        var p = self.store.price(k, s)
-        if p == nil || (k == key && s >= 48 && s <= 59) continue end
-        sum += p
-        n += 1
-      end
-      if n >= 24 return sum / n - 280 end
-    end
-    return 900
-  end
-
-  # Simulator: Preis einer Viertelstunde in 1/10000 CHF/kWh. Grundpreis base, Spitzen um 8 und
-  # 19 Uhr, dip = Tiefe der Mittagssenke um 13:30 Uhr. Pro Viertelstunde konstant wie bei BKW.
-  def sim_price(t, base, dip)
-    var h = (t % 86400) / 900 / 4.0
-    var p = base + 700 * math.exp(-((h - 8) * (h - 8)) / 5) + 1000 * math.exp(-((h - 19) * (h - 19)) / 5)
-    return spot_round(p - dip * math.exp(-((h - 13.5) * (h - 13.5)) / 9))
   end
 
   # BKW-Antwort blockweise aus einer Datei parsen: nie mehr als ca. 2.5 kB Text im RAM.
@@ -410,7 +338,6 @@ class SpotApp
   # ---------------------------------------------------------------- F2
   # Zählerstand kWh oder nil. Pfad konfigurierbar, Meter-Ausfall = nil.
   def read_counter()
-    if self.cfg["sim"] return self.sim_counter() end
     var j = json.load(tasmota.read_sensors())
     if j == nil return nil end
     var v = j
@@ -422,49 +349,9 @@ class SpotApp
     return v > 0 ? v : nil          # 0.0 = Meter nicht verbunden
   end
 
-  # Simulator: Einspeiseleistung Po in kW als Tageskurve (Sonne 6-20 Uhr, nachts 0).
-  # f skaliert die Sonne (Vortage: bewölkt/sonnig), weglassen = 1.
-  def sim_kw(t, f)
-    if f == nil f = 1.0 end
-    var h = (t % 86400) / 3600.0
-    if h <= 6.0 || h >= 20.0 return 0.0 end
-    return f * 1.8 * math.exp(-((h - 12.7) * (h - 12.7)) / 7)
-  end
-
-  def sim_counter()
-    self.sim_cnt += self.sim_kw(spot_now()) * 0.25
-    return self.sim_cnt
-  end
-
-  # Simulator: Energie der Vortage und der vergangenen Slots von heute füllen, damit das
-  # Chart nicht leer startet
-  def sim_backfill()
-    var now = spot_now()
-    var key = spot_day(now)
-    for d:1..2
-      var k = key - d * 86400
-      if self.store.count(self.store.energy, k) > 0 continue end
-      for s:0..95 self.store.set_energy(k, s, spot_round(self.sim_kw(k + s * 900, d == 2 ? 1.2 : 0.6) * 25)) end
-    end
-    var s = 0
-    while s < spot_slot(now)
-      self.store.set_energy(key, s, spot_round(self.sim_kw(key + s * 900) * 25))   # kW * 0.25 h * 100
-      s += 1
-    end
-    self.data_changed()
-  end
-
-  # Zeitraffer: jeder Takt rückt die Sim-Zeit auf die nächste Viertelstunde vor
-  def sim_advance()
-    var t = tasmota.rtc("local")
-    var v = t + spot_ofs
-    spot_ofs = v - v % 900 + 900 - t
-  end
-
   # Alle 15 min: Differenz der letzten Viertelstunde speichern, Tagesende abschliessen
   def on_quarter()
     if !spot_time_ok() return end
-    if self.sim_lapse() self.sim_advance() end
     var now = spot_now()
     var c = self.read_counter()
     if c != nil
@@ -484,7 +371,6 @@ class SpotApp
     if spot_slot(now) == 0                                  # erster Slot des neuen Tages
       self.day_end(spot_day(now) - 86400)
       persist.save()
-      if self.cfg["sim"] self.sim_fill_prices() end         # neuer Tag braucht Preise und Mittagstief
     end
     self.data_changed()                                     # Summen neu, Chart neu (Jetzt-Marke wandert)
   end
@@ -564,16 +450,16 @@ class SpotApp
   end
 
   # ---------------------------------------------------------------- F5
-  # SpotPrices      -> 10 Stundenwerte (Mittel der Viertelstunden)
-  # SpotPrices 15   -> 40 Viertelstundenwerte
+  # SpotPrices      -> 40 Viertelstundenwerte ab der laufenden Viertelstunde (wie BKW publiziert)
+  # SpotPrices 60   -> 10 Stundenwerte ab der laufenden Stunde (Mittel der Viertelstunden)
   def cmd_prices(cmd, idx, payload)
     if !spot_time_ok()
       tasmota.resp_cmnd('{"SpotPrices":{"Error":"no time"}}')
       return
     end
-    var res = int(payload) == 15 ? 15 : 60
+    var res = int(payload) == 60 ? 60 : 15
     var now = spot_now()
-    var start = now - (now % 3600)
+    var start = now - (now % (res * 60))
     var out = ""
     var n = 0
     var t = start
@@ -635,8 +521,7 @@ class SpotApp
       days += string.format('%s{"day":"%s","prices":%d,"energy":%d}', size(days) > 0 ? "," : "",
         tasmota.strftime("%Y-%m-%d", k), self.store.count(self.store.prices, k), self.store.count(self.store.energy, k))
     end
-    tasmota.resp_cmnd(string.format('{"SpotStatus":{"Sim":%s,"Po":%s,"Now":"%s","Counter":%s,"CounterTime":"%s","LastFetch":"%s","Warn":%s,"HeapFree":%d,"Days":[%s]}}',
-      self.cfg["sim"] ? "true" : "false", self.cfg["sim"] ? string.format("%.3f", self.sim_kw(spot_now())) : "null",
+    tasmota.resp_cmnd(string.format('{"SpotStatus":{"Now":"%s","Counter":%s,"CounterTime":"%s","LastFetch":"%s","Warn":%s,"HeapFree":%d,"Days":[%s]}}',
       spot_time_ok() ? tasmota.time_str(spot_now()) : "", self.cnt == nil ? "null" : string.format("%.3f", self.cnt),
       self.cnt_t > 0 ? tasmota.time_str(self.cnt_t) : "", self.last_fetch,
       self.tz_warn == nil ? "null" : '"' + self.tz_warn + '"', tasmota.memory("heap_free"), days))
@@ -855,14 +740,8 @@ class SpotApp
     var pnext = self.store.price(spot_day(now + 3600), spot_slot(now + 3600))
     tasmota.web_send(string.format("{s}Nächste Stunde{m}%s{e}", pnext == nil ? "–" : string.format("%.1f Rp/kWh", pnext / 100.0)))
     tasmota.web_send(string.format("{s}Preise{m}%s{e}", self.last_fetch))
-    tasmota.web_send(string.format("{s}Zähler %s{m}%s{e}", self.cfg["sim"] ? "(Simulator)" : "Einspeisung",
+    tasmota.web_send(string.format("{s}Zähler Einspeisung{m}%s{e}",
       self.cnt == nil ? "–" : string.format("%.3f kWh", self.cnt)))
-    if self.cfg["sim"]
-      tasmota.web_send(string.format("{s}Leistung (Simulator){m}%.2f kW{e}", self.sim_kw(now)))
-    end
-    if spot_ofs != 0
-      tasmota.web_send(string.format("{s}Sim-Zeit (Zeitraffer %d min){m}%s{e}", self.cfg["sim_tick"], tasmota.strftime("%d.%m. %H:%M", now)))
-    end
     if self.tz_warn != nil
       tasmota.web_send(string.format("{s}<span style='color:%s'>&#9888; Zeitzone</span>{m}<span style='color:%s'>%s</span>{e}",
         self.COL_COST, self.COL_COST, self.tz_warn))
@@ -1125,9 +1004,8 @@ class SpotApp
     var key = spot_day(now)
     var p = self.store.price(key, spot_slot(now))
     var sums = self.today_sums(key)
-    tasmota.response_append(string.format(',"Spot":{"Price":%s,"EnergyToday":%.2f,"RevenueToday":%.2f%s}',
-      p == nil ? "null" : string.format("%.4f", p / 10000.0), sums[0], sums[1],
-      self.cfg["sim"] ? string.format(',"Po":%.3f', self.sim_kw(now)) : ""))
+    tasmota.response_append(string.format(',"Spot":{"Price":%s,"EnergyToday":%.2f,"RevenueToday":%.2f}',
+      p == nil ? "null" : string.format("%.4f", p / 10000.0), sums[0], sums[1]))
   end
 
   def save_before_restart()
@@ -1151,4 +1029,4 @@ tasmota.add_cmd("SpotPrices", /c, i, p -> spot.cmd_prices(c, i, p))
 tasmota.add_cmd("SpotFetch",  /c, i, p -> spot.cmd_fetch(c, i, p))
 tasmota.add_cmd("SpotTick",   /c, i, p -> spot.cmd_tick(c, i, p))
 tasmota.add_cmd("SpotStatus", /c, i, p -> spot.cmd_status(c, i, p))
-log(string.format("SPOT: v%s geladen, sim=%s, heap_free=%d kB", SPOT_VERSION, spot_cfg["sim"] ? "true" : "false", tasmota.memory("heap_free")), 2)
+log(string.format("SPOT: v%s geladen, heap_free=%d kB", SPOT_VERSION, tasmota.memory("heap_free")), 2)

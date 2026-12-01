@@ -48,3 +48,7 @@ dist/
 # Interne Rückmeldungen und Meeting-Notizen (enthalten Personen-/Standortangaben, nie publizieren)
 issues/
 261021-meeting/
+
+# gPlug-Emulator: Dateisystem (hochgeladene App, CSV, persist)
+emulator/fs/
+emulator/data/

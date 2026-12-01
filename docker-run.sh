@@ -30,13 +30,20 @@ env_args=""
 [ -n "${INFOMANIAK_PRODUCT_ID:-}" ] && env_args="$env_args -e INFOMANIAK_PRODUCT_ID"
 [ -n "${INFOMANIAK_API_KEY:-}" ] && env_args="$env_args -e INFOMANIAK_API_KEY"
 [ -n "${GPLUG:-}" ] && env_args="$env_args -e GPLUG"
+[ -n "${EMU_PORT:-}" ] && env_args="$env_args -e EMU_PORT"
 
 # Linux: mit eigener UID laufen, damit Dateien im Ordner dir gehören (Docker Desktop macht das selbst)
 user=""
 [ "$(uname -s)" = "Linux" ] && user="--user $(id -u):$(id -g)"
 
+# Emulator läuft (docker compose up -d emulator): ins gleiche Netz, Skripte erreichen ihn als
+# http://emulator:8080. Sonst Ersatzweg über host.docker.internal (unter Linux nicht automatisch da).
+net=""
+docker network inspect gplug-emu >/dev/null 2>&1 && net="--network gplug-emu"
+
 # shellcheck disable=SC2086
-exec docker run -it --rm $user $env_args \
+exec docker run -it --rm $user $env_args $net \
+  --add-host=host.docker.internal:host-gateway \
   -v "$PWD":/work -w /work \
   -v gplug-workshop-data:/home/agent/.local/share/opencode \
   "$IMAGE" "$@"

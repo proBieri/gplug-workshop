@@ -9,11 +9,11 @@
         "apiKey": "{env:INFOMANIAK_API_KEY}"
       },
       "models": {
-        "Qwen/Qwen3.5-122B-A10B-FP8": {
-          "name": "Qwen3.5 122B-A10B",
+        "Qwen/Qwen3.8-27B-FP8": {
+          "name": "Qwen3.8 27B",
           "tool_call": true,
           "reasoning": true,
-          "limit": { "context": 200000, "output": 65536 }
+          "limit": { "context": 100000, "output": 32768 }
         },
         "moonshotai/Kimi-K2.6": {
           "name": "Kimi K2.6",
@@ -41,7 +41,7 @@
       }
     }
   },
-  "model": "infomaniak/Qwen/Qwen3.5-122B-A10B-FP8",
+  "model": "infomaniak/Qwen/Qwen3.8-27B-FP8",
   "small_model": "infomaniak/mistralai/Ministral-3-14B-Instruct-2512",
   "permission": {
     "webfetch": "ask",

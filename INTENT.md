@@ -15,7 +15,7 @@ Zweck dieses Dokuments: verbindliche Beschreibung *was* die Tasmota-Berry-App le
 - **BYOD**: Teilnehmende bringen eigenen gPlug (vorhanden oder via Webshop beschafft) und eigenes Notebook mit USB mit. Kein Pre-Flashing durch Veranstalter möglich.
 - Folgen für die App:
   - Geräte kommen mit unterschiedlicher Firmware-**Version**, Heim-WLAN und realer SM-Konfiguration → Mindest-Firmware-Version, Upgrade **vor Ort** per Datei-Upload (keine Vorbereitung durch Teilnehmende), SM-Pfad konfigurierbar, Simulator für den Abend. Berry, UFS und SML sind auf allen Webshop-gPlugs aktiv.
-  - Kein Smart Meter vor Ort → Simulator (`sim: true` in `spot.be`) ist Pflicht, nicht Option.
+  - Kein Smart Meter vor Ort → Simulator ist Pflicht, nicht Option. *Seit dem Emulator (Issue #19):* der Simulator steckt im Emulator, nicht mehr in `spot.be` (siehe F2).
   - Vor Ort entwickeln Teilnehmende **eine kleine Ergänzung** auf einer fertigen Referenz-App (siehe §4a), nicht die App selbst.
 - **Hauptthema des Workshops ist der Umgang mit KI** (Coding-Agent), die Berry-App ist das Übungsobjekt. Folgen für die App: Code muss für einen Agenten gut lesbar und erweiterbar sein (klare Modulgrenzen, Kommentare, keine Tricks), und die Referenz-App wird selbst **mit dem Agenten gebaut** — Prompts und Verlauf werden als Lehrmaterial aufbewahrt (Ablage: interne Kursleitungs-Notizen).
 - Optionale Teilnehmer-Erweiterungen laut Sketch: Last via Shelly schalten, Integration Drittsysteme → beides über F5 (Command) bzw. `webclient` zum Shelly machbar (§3 F6).
@@ -73,7 +73,7 @@ Antwort: ca. **21 kB**, davon < 3 % Nutzdaten.
   - Nach Boot, sobald Netz **und** Uhrzeit gültig sind (`tasmota.when_network_up`, Rule `Time#Initialized`).
   - **Stündlicher Cron (hh:05)**, Abruf nur wenn nötig: aktueller Preis fehlt, Preis in 6 h fehlt, oder ab 17 Uhr der Preis für morgen 12:00 fehlt. Damit ergeben sich die Abrufe 17:05, 18:05, … bis der Folgetag da ist, plus Nachholen nach Boot — ohne feste Uhrzeitenliste. (Umgesetzt in `app/spot.be`; gemessener Wechsel 16:33–17:03 lokal.)
   - **Zeitzone**: jeder Preis wird einzeln über `UTC + tasmota.rtc("timezone")` auf lokalen Tag/Slot abgebildet. Die Serie beginnt daher nicht zwingend um Slot 0 (bei Geräten mit fester Zone +01:00 wie dem Testgerät beginnt sie um 23:00 des Vortags). Zähler und Preise verwenden dieselbe Gerätezeit → Produkt bleibt konsistent, auch wenn die Zone falsch konfiguriert ist. **Voraussetzung: `Timezone 99`** (Regeln `TimeDst`/`TimeStd`, Tasmota-Standard = CET/CEST); ab Werk steht der gPlug auf festem `+01:00` und geht im Sommer 1 h nach. Die App prüft beim Laden und stündlich `tasmota.cmd("Timezone")`: bei ≠ 99 rote Warnzeile in der WebUI, `"Warn"` in `SpotStatus`, Log-Eintrag. Die Uhr selbst kommt per NTP, nur die Zonenregel muss stimmen.
-  - Da der Endpoint nach dem Wechsel nur den Folgetag liefert, hat ein Gerät, das nach ~17:00 erstmals abruft, für den laufenden Tag keine Preise. **Workshop-Fallback** (nur `sim=true`): fehlende heutige Preise werden aus dem Folgetag kopiert und in der UI als „(Sim)“ gekennzeichnet. Zusätzlich `SpotFetch file` liest `/bkw.json` aus dem Dateisystem (kein Internet nötig).
+  - Da der Endpoint nach dem Wechsel nur den Folgetag liefert, hat ein Gerät, das nach ~17:00 erstmals abruft, für den laufenden Tag keine Preise. Der frühere Workshop-Fallback (fehlende heutige Preise aus dem Folgetag, nur mit Simulator) ist mit dem Simulator entfallen. Offline-Hilfe: `SpotFetch file` liest `/bkw.json` aus dem Dateisystem (kein Internet nötig).
 - Bei HTTP-Fehler (Code ≠ 200 oder negativ) oder Parse-Fehler: max. 3 Wiederholungen im Abstand von 10 min, dann bis zum nächsten Cron-Termin warten. Jeder Fehler wird geloggt.
 - `webclient.get_string()` verwirft Antworten **> 32 KB** und schneidet bei fragmentiertem Heap **still ab** (65 kB frei: 8.7 von 21 kB, Chart endete um 09:45). Die App lädt deshalb mit `webclient.write_file("/spot_dl.json")` ins Flash und parst die Datei in 2-kB-Blöcken (`parse_file`), RAM-Bedarf unabhängig von der Antwortgrösse. Flash-Schreiben: ein Download pro Abruf (wenige pro Tag). Blockweise lesen mit `f.readbytes(n)`, nicht `f.read(n)` (leckt ~1.5 × n Byte pro Durchlauf, Tasmota 15.3).
 - Heap-Haushalt (Tasmota 15.3.0, ESP32-C3): nach Neustart mit App ~130 kB frei. Dauerhafte Kosten: `BrRestart`-Zyklus ~1 kB (ausserhalb Berry, nur `Restart 1` gibt es zurück), erster `load("spot")` ohne Restart ~20 kB (zweite Kopie der Klassen, danach stabil), Abruf + Parse 0 kB, lesbarer Chart-Code (F3: kleine Methoden, Konstanten, Kurventabelle) ~5 kB Berry-Heap mehr als die kompakte Fassung (bewusst). Unter ~70 kB liefert `get_string()` abgeschnittene Antworten, unter ~50 kB startet das Gerät bei 21-kB-Antworten neu (`MEMORY ALLOCATION FAILED`). `upload.sh` startet das Gerät unter 100 kB automatisch neu (früher 80 kB: eine Übung-A-Sitzung trieb den Heap danach mit Abrufen und Verbindungen bis 58 kB).
@@ -97,7 +97,7 @@ Antwort: ca. **21 kB**, davon < 3 % Nutzdaten.
 - Der JSON-Pfad zum Zähler ist **konfigurierbar** als Liste von Schlüsseln. **Default `["z", "Eo"]`** (gPlug-Script 6.9.26, Varianten L+G und Kamstrup): die gPlug-Scripts (gplug.ch, nicht im Repo; Tasmota Script, SML-Treiber `sensor53`, Descriptor `z`) liefern den Export-Zähler OBIS 2.8.0 als `z.Eo` in kWh mit 3 Dezimalen; `read_sensors()` ergibt `{"Time":"…","z":{"Eo":…}}` (ca. 0.5 kB). Beispielausgabe liegt in `reference/`.
 - Zähler werden vom Meter nur **1× pro Minute** aktualisiert; ein Abruf zur vollen Viertelstunde ist bis 60 s alt. Akzeptiert.
 - Die JSON enthält **kein Frische-Kennzeichen**: ein abgehängter Meter liefert weiter den letzten Stand (bzw. 0.0 nach Boot). Die App markiert einen Slot als ungültig, wenn `Eo` fehlt oder nach dem Boot noch 0.0 ist; ein stehender Zähler bei angeschlossenem Meter ist nicht von „keine Einspeisung“ unterscheidbar und wird als 0 gewertet.
-- Für Entwicklung und Workshop ohne Smart Meter: **Simulator** (in `spot.be`, Flag `sim`), der eine Einspeiseleistung als Tageskurve rechnet und daraus den Fake-Zähler hochzählt. Anforderungen:
+- Für Entwicklung und Workshop ohne Smart Meter: **Simulator**. *Ursprünglich* in `spot.be` (Flag `sim`); *entschieden mit Issue #19:* er gehört in den **Emulator** (`emulator/`), damit die App auf dem gPlug nur echte Werte zeigt und kein Code nur für die Übung mitläuft (~6 kB Heap). Der Emulator liefert `z.Eo`/`Po` über `read_sensors()`, hängt jeder BKW-Antwort ein Mittagstief < 0 an (12–15 Uhr, abschaltbar), spielt bei jedem App-Start 2 Tage vor (Vortage) und hat den Zeitraffer im Bedienfeld. Die Anforderungen von damals gelten sinngemäss für den Emulator:
   - Gibt wie der echte Meter **Leistung `Po` (kW)** und **Zählerstand `Eo` (kWh)** aus. Die App rechnet weiterhin mit `Eo`.
   - **Zeitraffer**: Takt konfigurierbar **5, 15 oder 60 min** (Echtzeit); jeder Takt rückt die Simulation um eine ¼ h vor, damit sich die Grafik am Workshop-Abend sichtbar füllt. Takt 15 min = Echtzeit. Vorschlag: „jetzt“-Marke und Slot folgen der Simulationszeit; Zusammenspiel mit echter Uhr und Preisabruf beim Bauen klären.
   - **Vortage auffüllen**: die 2 Tage vor heute mit Fake-Preisen (inkl. negativer Preise) und Fake-Energie, in der UI als „(Sim)“ markiert, damit die 3-Tage-Grafik vom Start weg voll ist.
@@ -143,8 +143,8 @@ Antwort: ca. **21 kB**, davon < 3 % Nutzdaten.
 - Antwort via `tasmota.resp_cmnd` als JSON mit den Preisen der **nächsten 10 Stunden** ab der laufenden Stunde. Ohne Parameter stündlich (10 Werte), mit Parameter `15` viertelstündlich (40 Werte). Feld `Res` (Minuten) sagt dem Empfänger, was er bekommt:
 
   ```json
-  SpotPrices    → {"SpotPrices":{"Start":"2026-10-18T14:00:00","Res":60,"Unit":"CHF/kWh","Prices":[0.194,0.190,...]}}
-  SpotPrices 15 → {"SpotPrices":{"Start":"2026-10-18T14:00:00","Res":15,"Unit":"CHF/kWh","Prices":[0.194,0.194,0.194,0.194,0.190,...]}}
+  SpotPrices    → {"SpotPrices":{"Start":"2026-10-18T14:15:00","Res":15,"Unit":"CHF/kWh","Prices":[0.328,0.344,0.465,0.489,0.190,...]}}
+  SpotPrices 60 → {"SpotPrices":{"Start":"2026-10-18T14:00:00","Res":60,"Unit":"CHF/kWh","Prices":[0.406,0.190,...]}}
   ```
 
 - Stundenwert = Mittel der 4 Viertelstunden (heute identisch, da BKW pro Stunde einen Preis liefert).
@@ -176,7 +176,7 @@ Beispiele, die auf F5 bzw. `webclient` aufsetzen und in ≤ 30 min mit Agent-Hil
 
 Budget (ca. 20 h) reicht nicht für alle fünf Features plus Workshop-Material in gleicher Tiefe. Reihenfolge:
 
-1. **Kern (Referenz-App, fertig vor dem Workshop):** F1 Preise, F2 Zähler + Simulator, F5 Command. Damit ist die App als Datenlieferant nutzbar und testbar.
+1. **Kern (Referenz-App, fertig vor dem Workshop):** F1 Preise, F2 Zähler, F5 Command (Simulator: Emulator). Damit ist die App als Datenlieferant nutzbar und testbar.
 2. **F3 SVG-Grafik:** zuerst Referenz-App nach Zielbild (3 Tage, zwei Diagramme) inkl. Simulator-Zeitraffer und Vortage (F2) bauen, dann daraus rückwärts die Checkpoints `spot_3` … `spot_1` und den Starter (nur Preislinie) ableiten. Generator `tools/make_steps.py`: Referenz `spot_4.be` ändern, `tools/make_steps.py --write`, alle Stände mit dem Harness prüfen. Die 4 Schritte dazwischen sind die Teilnehmer-Übung (siehe F3, `EXERCISES.md`; ersetzt Übung A).
 3. **F4 CSV:** Tageszeile in der Referenz-App und im Starter; Stundenwerte und Aufbewahrungsregel als Bonus-Übung.
 
@@ -196,11 +196,11 @@ Die Übungen sind so gewählt, dass sie den Datenfluss nicht verändern (nur Dar
 7. **Firmware**: *Geklärt:* gPlugs aus dem Webshop gplug.ch haben Berry, UFS und SML aktiviert. Mindestversion **15.3.0**; ältere Geräte werden vor Ort per Datei-Upload aktualisiert.
 8. **Preisquelle**: *Entschieden:* BKW-Vergütung via `energyreturn`-Endpoint reicht. Kein Proxy, kein roher Spotpreis. (ENTSO-E direkt wäre auf dem ESP32 ohnehin nicht praktikabel: Token, XML, > 400 kB.)
 9. **Lückenhafte Serien**: *Geklärt:* BKW liefert alles oder nichts. Slot-leer-Logik bleibt als Absicherung, kein Auffüllen mit Vorstundenwert.
-10. **Simulator**: *Entschieden:* Zeitraffer 5/15/60 min, zusätzlich `Po` (kW), Vortage mit Fake-Daten auffüllen (siehe F2).
+10. **Simulator**: *Entschieden:* Zeitraffer 5/15/60 min, zusätzlich `Po` (kW), Vortage mit Fake-Daten auffüllen (siehe F2). *Später (Issue #19):* ganz in den Emulator verschoben.
 11. **Vorbereitung Teilnehmende**: *Entschieden:* keine Vorab-Mail; Firmware-Upgrade, `Timezone 99` und Agent-Setup vor Ort (Ablauf: `RUNBOOK.md`).
 4. **„Kosten“**: *Geklärt:* Es gibt eine Grösse, `Vergütung = Preis × Einspeisung` pro Slot. Negativer Preis → negativer Wert = Kosten. Bezug wird nicht erfasst. Folgen: Grafik zeigt Balken unter null, CSV-Tagessumme kann negativ sein.
 5. **Auflösung**: *Entschieden:* 0.01 kWh pro Viertelstunde (siehe F2). Tagessumme ist bei beiden Auflösungen auf ±1 Einheit genau, da auf Zählerständen gerundet wird; der Unterschied liegt nur in der Darstellung pro Slot.
-6. **Command-Format**: *Entschieden:* stündlich als Default, `SpotPrices 15` liefert Viertelstundenwerte, Feld `Res` kennzeichnet die Auflösung (siehe F5).
+6. **Command-Format**: *Entschieden:* Viertelstunden als Default (BKW publiziert verschiedene Preise pro ¼ h), ab der laufenden Viertelstunde; `SpotPrices 60` liefert Stundenmittel ab der laufenden Stunde. Feld `Res` kennzeichnet die Auflösung (siehe F5). Früher stündlich als Default (bis v0.15.0).
 
 ## 7. Abnahmekriterien
 

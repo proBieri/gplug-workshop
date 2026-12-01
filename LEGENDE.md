@@ -21,8 +21,8 @@ Begriffe und Abkürzungen aus dem Workshop.
 | **kWh** | Kilowattstunde, Einheit der Energie. |
 | **¼-h / Viertelstunde** | Zeitraster der Preise und Messwerte (96 Werte pro Tag). |
 | **Slot** | Ein Viertelstunden-Eintrag im Speicher. |
-| **Simulator (`sim`)** | Erzeugt Testwerte, wenn kein Smart Meter angeschlossen ist. |
-| **Zeitraffer** | Simulator-Takt (`sim_tick`, 5/15/60 min): pro Takt rückt die Sim-Zeit eine ¼ h vor, das Chart füllt sich schneller. |
+| **Simulator** | Teil des Emulators: liefert Zählerstände und BKW-Preise (mit Mittagstief < 0) und spielt beim App-Start 2 Tage vor. Die App selbst liest immer den Zähler. |
+| **Zeitraffer** | Im Bedienfeld des Emulators (`/emu`): die Uhr läuft 60- bis 3600-mal schneller oder springt um Stunden vor, das Chart füllt sich schneller. |
 | **CSV** | Textdatei mit Semikolon-getrennten Werten, eine Zeile pro Tag. |
 | **SVG** | Vektorgrafik; das Tageschart wird als SVG in die WebUI gezeichnet. |
 | **Cursor-Band** | Helle Spalte im Chart unter der Maus; darüber stehen Zeit und Werte dieser Viertelstunde bzw. Stunde. |
@@ -41,7 +41,7 @@ Begriffe und Abkürzungen aus dem Workshop.
 | **opencode** | Open-Source-Coding-Agent, der im Workshop verwendet wird. |
 | **TUI** | Text User Interface: Bedienoberfläche im Terminal, hier die von opencode. |
 | **`plan`- / `build`-Agent** | Modi in opencode: `plan` plant nur und ändert nichts, `build` setzt um. Wechsel mit `Shift+Tab`. |
-| **LLM** | Large Language Model, das Sprachmodell hinter dem Agenten (hier Qwen3.5 122B-A10B). |
+| **LLM** | Large Language Model, das Sprachmodell hinter dem Agenten (hier Qwen3.8 27B). |
 | **Prompt** | Eingabe/Anweisung an das Sprachmodell. |
 | **Infomaniak AI Tools** | Schweizer Dienst, der das LLM bereitstellt; Zugang per Product-ID und API-Token. |
 | **API-Token** | Geheimer Schlüssel für den Zugang zu einem Dienst. Nie committen. |
@@ -51,5 +51,6 @@ Begriffe und Abkürzungen aus dem Workshop.
 | **`AGENTS.md`** | Regeldatei, die der Coding-Agent automatisch liest. |
 | **Desktop-Harness** | Test auf dem PC mit dem Berry-Interpreter, ohne Gerät (`HARNESS OK`). |
 | **git / Commit** | Versionsverwaltung / gesicherter Stand der Änderungen. |
-| **WLAN / IP** | Funknetz / Netzwerkadresse des Geräts, steht in `.gplug`. |
+| **WLAN / IP** | Funknetz / Netzwerkadresse des Geräts; trägst du im Emulator-Bedienfeld ein (*Auf gPlug übertragen*). |
+| **Emulator** | gPlug-Nachbildung auf dem Notebook (`http://localhost:8080/`). Ziel jedes Uploads; von dort lädst du auf den gPlug. |
 | **Abschlussrunde** | Ende der Übung: alle berichten kurz Prompt, Stolpersteine, Uploads und `HeapFree` (Checkliste in `EXERCISES.md`). |

@@ -1,6 +1,7 @@
 #- desktop_harness.be — spot.be ohne Gerät testen (Desktop-Berry, /usr/local/bin/berry)
-   Stubs für tasmota, webclient, persist, path. Simuliert einen Tag mit Simulator-Zähler,
+   Stubs für tasmota, webclient, persist, path. Simuliert einen Tag mit Smart-Meter-Zähler (Eo),
    Preisabruf aus bkw.json, Command-Ausgaben, Tagesende mit CSV und Web-HTML.
+   Testtag = erster Tag in bkw.json (frisch geholt: heute), damit Preise und Chart echte Werte zeigen.
    Aufruf im Ordner mit spot.be und bkw.json:   berry desktop_harness.be
    Ergebnis: sensor.html (Sensorbereich wie im WebUI), spot_YYYY-MM.csv
 -#
@@ -34,6 +35,18 @@ end
 NOW_UTC = 0          # wird im Szenario gesetzt
 TZ_MIN = 60          # wie das Testgerät: +01:00 fix
 
+# Einspeisezähler Eo in kWh: Sonne 7-17 Uhr lokal, bis 0.4 kWh pro Viertelstunde
+def eo_kwh(utc)
+  var e = 1000.0
+  var t = utc - utc % 86400 - 86400               # ab Vortag aufsummieren
+  while t + 900 <= utc
+    var h = ((t + TZ_MIN * 60) % 86400) / 3600.0
+    if h >= 7 && h < 17 e += 0.4 * (1.0 - (h - 12) * (h - 12) / 25.0) end
+    t += 900
+  end
+  return e
+end
+
 class Tas
   var out, drivers, cmds, crons, rules, resp, heap, net_up
   def init() self.out = [] self.drivers = [] self.cmds = {} self.crons = {} self.rules = {} self.heap = 150 end
@@ -55,6 +68,14 @@ class Tas
     fmt = string.replace(fmt, "%H", string.format("%02d", d["hour"]))
     fmt = string.replace(fmt, "%M", string.format("%02d", d["min"]))
     fmt = string.replace(fmt, "%S", string.format("%02d", d["sec"]))
+    # Namen wie auf dem Gerät (C-Bibliothek): englisch, z.B. "Tue", "Dec"
+    var wd = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][d["weekday"]]
+    var mo = ["January", "February", "March", "April", "May", "June", "July", "August",
+              "September", "October", "November", "December"][d["month"] - 1]
+    fmt = string.replace(fmt, "%A", wd)
+    fmt = string.replace(fmt, "%a", wd[0..2])
+    fmt = string.replace(fmt, "%B", mo)
+    fmt = string.replace(fmt, "%b", mo[0..2])
     return fmt
   end
   def time_str(t) return self.strftime("%Y-%m-%dT%H:%M:%S", t) end
@@ -83,8 +104,9 @@ class Tas
   def set_timer(ms, f, id) f() end
   def remove_timer(id) end
   def when_network_up(f) self.net_up = f end     # Harness ruft es nach der Pfad-Konfiguration
-  def read_sensors() return '{"Time":"2026-10-18T17:04:11","z":{"SMid":"","Eo":0.0}}' end
+  def read_sensors() return string.format('{"Time":"%s","z":{"SMid":"","Eo":%.3f}}', self.time_str(NOW_UTC + TZ_MIN * 60), eo_kwh(NOW_UTC)) end
 end
+
 tasmota = Tas()
 import webserver                     # Stub webserver.be im selben Ordner (Handler /spot.svg)
 def log(m, l) print("LOG:", m) end
@@ -118,18 +140,34 @@ spot_cfg = nil
 spot_now = nil
 spot_day = nil
 
-NOW_UTC = local_epoch(2026, 10, 18, 6, 0)          # 06:00 lokal
+# Testtag aus dem ersten start_timestamp in bkw.json (UTC) -> lokaler Kalendertag
+def test_day()
+  var f = open("bkw.json", "r")
+  var s = f.read()
+  f.close()
+  var i = string.find(s, '"start_timestamp"')
+  assert(i >= 0, "bkw.json ohne start_timestamp")
+  i = string.find(s, '"', i + 18) + 1
+  var e = tasmota.strptime(s[i..i+18], "%Y-%m-%dT%H:%M:%S")["epoch"] + TZ_MIN * 60
+  return civil_from_days(e / 86400)
+end
+var D = test_day()                                   # [jahr, monat, tag]
+var D1 = civil_from_days(days_from_civil(D[0], D[1], D[2]) + 1)
+print("Testtag:", string.format("%04d-%02d-%02d", D[0], D[1], D[2]))
+
+NOW_UTC = local_epoch(D[0], D[1], D[2], 6, 0)       # 06:00 lokal
 compile("spot.be", "file")()
 spot.cfg["csv_dir"] = ""                             # CSV ins aktuelle Verzeichnis
 spot.cfg["dl_file"] = "spot_dl.json"                 # Download ins aktuelle Verzeichnis
 tasmota.net_up()                                     # Netz da -> Preisabruf
 assert(tasmota.drivers.size() == 1)
-print("after load: prices today =", spot.store.count(spot.store.prices, spot_day(spot_now())),
-      "energy backfilled =", spot.store.count(spot.store.energy, spot_day(spot_now())))
+var np = spot.store.count(spot.store.prices, spot_day(spot_now()))
+print("after load: prices today =", np, "energy today =", spot.store.count(spot.store.energy, spot_day(spot_now())))
+assert(np >= 92, "keine Preise für den Testtag: bkw.json neu holen (siehe AGENTS.md)")
 
 # Viertelstunden bis 17:15 lokal
 var t = NOW_UTC
-while t <= local_epoch(2026, 10, 18, 17, 15)
+while t <= local_epoch(D[0], D[1], D[2], 17, 15)
   NOW_UTC = t
   spot.on_quarter()
   t += 900
@@ -138,8 +176,9 @@ print("energy slots today =", spot.store.count(spot.store.energy, spot_day(spot_
 
 tasmota.cmds["SpotPrices"]("SpotPrices", 1, "")
 print("CMD:", tasmota.resp)
-tasmota.cmds["SpotPrices"]("SpotPrices", 1, "15")
-print("CMD15:", tasmota.resp[0..140], "...")
+assert(string.find(tasmota.resp, '"Res":15') >= 0, "SpotPrices ohne Viertelstunden")
+tasmota.cmds["SpotPrices"]("SpotPrices", 1, "60")
+print("CMD60:", tasmota.resp[0..140], "...")
 tasmota.cmds["SpotStatus"]("SpotStatus", 1, "")
 print("STATUS:", tasmota.resp)
 spot.json_append()
@@ -175,12 +214,14 @@ var f = open("sensor.html", "w")
 f.write(html)
 f.close()
 
-# Tagesende: 00:00 lokal am 19.10. -> CSV für 18.10., Aufbewahrung 2 Dateien
-f = open("spot_2026-08.csv", "w") f.write("alt\n") f.close()
-f = open("spot_2026-09.csv", "w") f.write("alt\n") f.close()
-NOW_UTC = local_epoch(2026, 10, 19, 0, 0)
+# Tagesende: 00:00 lokal am Folgetag -> CSV für den Testtag, Aufbewahrung 2 Dateien
+def csv_name(y, m) while m < 1 m += 12 y -= 1 end return string.format("spot_%04d-%02d.csv", y, m) end
+for n: os.listdir(".") if string.find(n, "spot_20") == 0 os.remove(n) end end
+f = open(csv_name(D[0], D[1] - 2), "w") f.write("alt\n") f.close()
+f = open(csv_name(D[0], D[1] - 1), "w") f.write("alt\n") f.close()
+NOW_UTC = local_epoch(D1[0], D1[1], D1[2], 0, 0)
 spot.on_quarter()
-f = open("spot_2026-10.csv", "r")
+f = open(csv_name(D[0], D[1]), "r")
 print("CSV:", f.read())
 f.close()
 var left = []

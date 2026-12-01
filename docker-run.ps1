@@ -36,11 +36,17 @@ if ($rest.Count -gt 0 -and $rest[0] -eq "--build") {
 
 # Eigene Werte nur durchreichen, wenn gesetzt: leeres -e würde die Werte aus dem Image löschen
 $envArgs = @()
-foreach ($name in "INFOMANIAK_PRODUCT_ID", "INFOMANIAK_API_KEY", "GPLUG") {
+foreach ($name in "INFOMANIAK_PRODUCT_ID", "INFOMANIAK_API_KEY", "GPLUG", "EMU_PORT") {
   if ([Environment]::GetEnvironmentVariable($name)) { $envArgs += "-e", $name }
 }
 
-docker run -it --rm @envArgs `
+# Emulator läuft (docker compose up -d emulator): ins gleiche Netz (http://emulator:8080)
+$netArgs = @()
+docker network inspect gplug-emu *> $null
+if ($LASTEXITCODE -eq 0) { $netArgs = @("--network", "gplug-emu") }
+
+docker run -it --rm @envArgs @netArgs `
+  --add-host=host.docker.internal:host-gateway `
   -v "${PWD}:/work" -w /work `
   -v gplug-workshop-data:/home/agent/.local/share/opencode `
   $Image @rest

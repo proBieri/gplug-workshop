@@ -1,0 +1,29 @@
+# gPlug-Emulator für den Workshop (gleicher Befehl unter Windows, macOS und Linux):
+#   docker compose up -d emulator     starten (beim ersten Mal ~3 min Build)  →  http://localhost:8080/
+#   docker compose logs -f emulator   Konsole mitlesen
+#   docker compose down               stoppen
+# Ziel von upload.sh, brcmd.sh, log.sh ist immer der Emulator. Auf den echten gPlug lädt man im
+# Bedienfeld http://localhost:8080/emu («Auf gPlug übertragen»: IP, Benutzer, Passwort).
+# Dateisystem des Emulators in emulator/fs/, Einstellungen (IP, Benutzer) in emulator/data/.
+# Bei "up" immer den Dienst nennen.
+
+services:
+  emulator:
+    build: ./emulator
+    image: gplug-workshop-emulator
+    # Nur auf dem eigenen Notebook erreichbar: das Bedienfeld kann auf den gPlug schreiben
+    ports:
+      - "127.0.0.1:${EMU_PORT:-8080}:8080"
+    volumes:
+      - ./emulator/fs:/emu/fs
+      - ./emulator/data:/emu/data
+    environment:
+      # auto = echte BKW-API, solange die Emulator-Uhr der echten Zeit entspricht, sonst simuliert
+      BKW_MODE: ${BKW_MODE:-auto}
+      TZ: Europe/Zurich
+    restart: unless-stopped
+
+# Fester Name: docker-run.sh hängt den Agent-Container hier an (Emulator als http://emulator:8080)
+networks:
+  default:
+    name: gplug-emu

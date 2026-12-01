@@ -10,12 +10,14 @@ Anderes System: [macOS](RUNBOOK_MACOS.md), [Linux](RUNBOOK_LINUX.md).
 | 1 | Workshop-Ordner herunterladen | 5 min |
 | 2 | Zugangsdaten für das Sprachmodell | – |
 | 3 | Docker-Image laden, Agent testen | 10 min |
+| 3b | Emulator starten | 5 min |
 | 4 | gPlug ins Workshop-WLAN | 10 min |
 | 5 | Firmware prüfen, Zeitzone | 5–10 min |
 | 6 | Hello World von Hand (Übung Schritt 0) | 10 min |
-| 7 | Starter aufs Gerät | 5 min |
+| 7 | Starter in den Emulator, dann auf den gPlug | 5 min |
 
-Erst Notebook (Schritte 1–3), dann gPlug (4–5) mit Helfern, dann Hello World (6), zuletzt Starter (7).
+Erst Notebook mit Emulator (Schritte 1–3b), dann gPlug (4–5) mit Helfern, dann Hello World (6), zuletzt
+Starter (7). Klemmt der gPlug: 6 und 7 im Emulator machen, den gPlug später dazunehmen.
 Schritt 1 ist offen, 2–7 sind zugeklappt: Anleitung aufklappen (▸), wenn du dort bist; erledigte zuklappen.
 
 ## Was du brauchst
@@ -150,7 +152,7 @@ Abschnitt *Alternative: Claude-Modelle von Anthropic*.
    ```sh
    ./docker-run.sh
    ```
-   Erwartet: opencode-Oberfläche, unten das Modell `Qwen3.5 122B-A10B (Infomaniak AI (Schweiz))`.
+   Erwartet: opencode-Oberfläche, unten das Modell `Qwen3.8 27B (Infomaniak AI (Schweiz))`.
 4. Erste Frage eintippen:
    ```
    Lies app/spot.be. Erkläre in 5 Sätzen, was die App tut.
@@ -189,6 +191,45 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 
 </details>
 
+## 3b. Emulator starten
+
+<details>
+<summary><b>Schritt 3b – Anleitung</b> (aufklappen)</summary>
+
+Der Emulator spielt einen gPlug auf dem Notebook nach: Tasmota-WebUI, Konsole, Dateisystem,
+simulierter Zähler und BKW-API. **Jeder Upload geht zuerst in den Emulator** (`upload.sh`, auch der
+Agent). Auf deinen echten gPlug lädst du die App selbst, mit dem Knopf *Auf gPlug hochladen* im
+Bedienfeld (Schritt 7). So kannst du mit der Übung beginnen, auch wenn WLAN oder Firmware noch klemmen.
+
+1. Emulator starten (beim ersten Mal baut Docker ihn, ca. 3 min):
+   ```sh
+   docker compose up -d emulator
+   ```
+   Erwartet: `Container … emulator … Started`.
+   PowerShell (Variante B): gleicher Befehl.
+
+2. Im Browser `http://localhost:8080/` öffnen.
+
+   Erwartet: Tasmota-Startseite «gPlug Emulator», darunter die Knöpfe *Dateisystem verwalten*
+   und *Emulator-Bedienfeld (Konsole)*.
+
+Den Emulator vor dem Agenten starten (`./docker-run.sh`), sonst findet der Agent ihn nicht. Er
+läuft weiter, bis du ihn stoppst (`docker compose down`).
+
+| Emulator | gPlug |
+|---|---|
+| `heap_free` ist eine Schätzung | Heap verbindlich (> 100 kB) |
+| Zähler und BKW-Preise simuliert: 2 Tage Vorlauf, Mittagstief < 0 von 12 bis 15 Uhr | echter Zähler und echte BKW-Preise (Vortage füllen sich erst mit der Zeit) |
+| Zeitraffer im Bedienfeld (bis 3600×) | Echtzeit |
+
+| Symptom | Lösung |
+|---|---|
+| `port is already allocated` | Port 8080 belegt: `EMU_PORT=8081 docker compose up -d emulator` (PowerShell: `$env:EMU_PORT=8081` davor), dann `http://localhost:8081/`; vor den Skripten bzw. `./docker-run.sh` ebenso `EMU_PORT=8081` setzen |
+| Skripte melden `FEHLER: http://… nicht erreichbar` | Emulator läuft nicht: `docker compose up -d emulator`, danach den Agenten neu starten |
+| Seite zeigt «App nicht geladen» | Fehler im Log: `./log.sh` |
+
+</details>
+
 ## 4. gPlug ins Workshop-WLAN
 
 <details>
@@ -221,7 +262,7 @@ Nur wenn zu Hause vorbereitet und getestet, sonst Variante A.
 Zu Hause vorbereiten:
 
 - gPlug läuft im Heim-WLAN mit fester IP (im Router reservieren). IP notieren, sie kommt in
-  Schritt 7 in `.gplug`.
+  Schritt 7 ins Bedienfeld des Emulators.
 - VPN ins Heimnetz auf dem Notebook eingerichtet (z.B. WireGuard auf dem Router). Das Heimnetz muss
   im Tunnel sein (WireGuard: `AllowedIPs` enthält z.B. `192.168.1.0/24`); ein Split-Tunnel reicht.
 - Testen aus einem fremden Netz (z.B. Handy-Hotspot): VPN an, `http://<gplug-ip>` im Browser zeigt
@@ -235,10 +276,8 @@ Vor Ort:
 
    Erwartet: Tasmota-Startseite des gPlug.
 
-Docker und die Skripte (`upload.sh`, `brcmd.sh`, `log.sh`) laufen über das VPN des Notebooks,
-nichts weiter einzustellen. VPN während der ganzen Übung verbunden lassen. Der Simulator bleibt an
-(`"sim": true`), auch wenn der gPlug am Zähler hängt. Nach dem Workshop entfällt die Rückkehr ins
-Heim-WLAN.
+Der Emulator erreicht den gPlug über das VPN des Notebooks, nichts weiter einzustellen. VPN während der ganzen Übung verbunden lassen. Hängt der gPlug am Zähler, zeigt er
+echte Werte. Nach dem Workshop entfällt die Rückkehr ins Heim-WLAN.
 
 | Symptom | Lösung |
 |---|---|
@@ -279,14 +318,15 @@ Die WebUI-Seite offen lassen, du brauchst sie in der Übung.
 <summary><b>Schritt 6 – Anleitung</b> (aufklappen)</summary>
 
 Eine Mini-App mit dem Texteditor ändern und nur über die WebUI hochladen und starten, ohne Skripte
-und ohne Agent. Anleitung: [`EXERCISES.md`, *Schritt 0 – Hello World von Hand*](EXERCISES.md#schritt-0--hello-world-von-hand-alle-10-min).
+und ohne Agent. Im Emulator: `http://localhost:8080/`, *Dateisystem verwalten* auf der Startseite,
+Konsole im *Emulator-Bedienfeld*. Wer mag, macht es danach auch auf dem gPlug. Anleitung: [`EXERCISES.md`, *Schritt 0 – Hello World von Hand*](EXERCISES.md#schritt-0--hello-world-von-hand-alle-10-min).
 
 Erwartet: Zeile **Hallo gPlug** (bzw. dein Text) mit «läuft seit N s» in der WebUI. Der nächste
 Schritt entfernt sie wieder.
 
 </details>
 
-## 7. Starter aufs Gerät
+## 7. Starter in den Emulator, dann auf den gPlug
 
 <details>
 <summary><b>Schritt 7 – Anleitung</b> (aufklappen)</summary>
@@ -294,9 +334,9 @@ Schritt entfernt sie wieder.
 <details>
 <summary><b>PowerShell (Variante B)</b> (aufklappen)</summary>
 
-`upload.sh`, `log.sh`, `brcmd.sh` und die Zeile für `.gplug` laufen
+`upload.sh`, `log.sh` und `brcmd.sh` laufen
 nicht in PowerShell. Zuerst die Container-Shell öffnen und offen lassen, dort die Befehle der
-Punkte 1–3 unverändert eingeben. Für die Übung ein zweites PowerShell-Fenster für den Agenten
+Punkte 1–2 unverändert eingeben. Für die Übung ein zweites PowerShell-Fenster für den Agenten
 (`.\docker-run.ps1`) öffnen; der Agent führt die Skripte selbst im Container aus.
 
 ```powershell
@@ -305,37 +345,45 @@ Punkte 1–3 unverändert eingeben. Für die Übung ein zweites PowerShell-Fenst
 
 </details>
 
-1. IP eintragen. Die Zeile fragt die IP aus Schritt 4 ab (nur die IP eingeben, z.B. `192.168.1.50`):
+1. Starter in den Emulator laden:
    ```sh
-   printf 'gPlug-IP: '; read -r ip; echo "$ip" > .gplug
+   ./upload.sh app/spot.be app/autoexec.be
    ```
-2. In der WebUI *Werkzeuge* → *Dateisystem verwalten* (*Manage File system*): gibt es schon eine
-   `autoexec.be`?
-   - **Nein**:
-     ```sh
-     ./upload.sh app/spot.be app/autoexec.be
-     ```
-   - **Ja**: nicht überschreiben. In der WebUI bearbeiten, Zeile `load("spot")` ergänzen,
-     speichern, dann nur:
-     ```sh
-     ./upload.sh app/spot.be
-     ```
-
-   Erwartet: `OK  /spot.be (… Byte)`, `OK  BrRestart`, `OK  heap_free … kB`.
-3. Prüfen. Log, erwartet `SPOT: v… geladen`, keine Fehlermeldung mit `BRY:`
-   (`BRY: Berry initialized` und `BRY: Successfully loaded …` sind normal):
+   Erwartet: `OK  /spot.be (… Byte)`, `OK  BrRestart`, `OK  heap_free ~… kB`.
+2. Prüfen. Log, erwartet `SPOT: v… geladen`, keine Fehlermeldung mit `BRY:`:
    ```sh
    ./log.sh
    ```
-   Status, erwartet JSON mit `"Sim":true`:
+   Status, erwartet JSON mit `"SpotStatus"` und drei Tagen unter `"Days"`:
    ```sh
    ./brcmd.sh 'tasmota.cmd("SpotStatus")'
    ```
-4. WebUI neu laden (F5).
+3. WebUI des Emulators `http://localhost:8080/` neu laden (F5).
 
    Erwartet: drei Kopfzeilen (Spotpreis jetzt, Einspeisung heute, Vergütung heute) und ein Chart
    mit der cyan Preislinie über einen Tag. Maus über das Chart: Zeit und Preis erscheinen. Die
    Zeile «Hallo gPlug» aus Schritt 6 ist weg.
+4. **Auf den gPlug** (sobald Schritte 4–5 erledigt sind, sonst später): Bedienfeld
+   `http://localhost:8080/emu`, Abschnitt *Auf gPlug übertragen*.
+   - IP aus Schritt 4 eintragen, Benutzer `admin`. Passwort nur, wenn im gPlug ein Web-Passwort
+     gesetzt ist (*Einstellungen* → *Sonstige Einstellungen* → *Web Admin Password*).
+   - *Speichern & testen*. Erwartet: `verbunden, Tasmota 15.…`.
+   - *Auf gPlug hochladen*, Rückfrage bestätigen. Übertragen wird immer der aktuelle Build aus dem
+     Emulator (das, was `./upload.sh` zuletzt hochgeladen hat), als **eine** Datei `/spot.tapp`
+     (kompakt ohne Kommentare). Tasmota lädt sie bei jedem Start von selbst.
+
+   Erwartet im Log darunter: `GPLUG: OK  /spot.tapp …`, `GPLUG: OK  BrRestart`, `GPLUG: OK  heap_free … kB`,
+   `GPLUG> TAP: Loaded Tasmota App '/spot.tapp'`, `GPLUG> … SPOT: v… geladen`, `GPLUG: fertig`. Danach
+   die WebUI des gPlug neu laden: gleiches Chart.
+
+   Eine alte `/spot.be` auf dem gPlug wird dabei entfernt, sonst liefe die App doppelt. `/autoexec.be`
+   bleibt unverändert; steht dort noch `load("spot")`, lädt die Zeile nichts mehr und kann weg.
+   Ohne Bedienfeld: *spot.tapp herunterladen* und im gPlug unter *Dateisystem verwalten* hochladen,
+   dann in der Konsole `BrRestart`.
+
+In der Übung gilt dasselbe: der Agent lädt in den Emulator, du prüfst dort und überträgst einen
+guten Stand mit *Auf gPlug hochladen*. IP und Benutzer merkt sich der Emulator, das Passwort nicht
+(nach jedem Neustart des Emulators wieder eingeben).
 
 </details>
 
@@ -343,10 +391,11 @@ Punkte 1–3 unverändert eingeben. Für die Übung ein zweites PowerShell-Fenst
 
 | Prüfung | Erwartet |
 |---|---|
-| `./docker-run.sh` (Variante B: `.\docker-run.ps1`) | opencode mit Modell Qwen3.5, antwortet |
+| `./docker-run.sh` (Variante B: `.\docker-run.ps1`) | opencode mit Modell Qwen3.8 27B, antwortet |
 | `./log.sh` | `SPOT: v… geladen`, keine `BRY:`-Fehlermeldung |
-| `./brcmd.sh 'tasmota.cmd("SpotStatus")'` | `"Sim":true`, Heap über 100 kB |
-| WebUI | Preislinie, Cursor zeigt Werte |
+| `./brcmd.sh 'tasmota.cmd("SpotStatus")'` | `"SpotStatus"`, drei Tage unter `"Days"` |
+| Bedienfeld *Auf gPlug übertragen* | `GPLUG: fertig`, Heap über 100 kB (sobald der gPlug da ist) |
+| WebUI Emulator (und gPlug) | Preislinie, Cursor zeigt Werte |
 
 Alles grün: weiter mit [`EXERCISES.md`, Abschnitt *Vorbereitung*](https://github.com/gplug-ch/ki-workshop/blob/main/EXERCISES.md#vorbereitung-5-min) (`HeapFree` notieren).
 
@@ -360,7 +409,9 @@ Alles grün: weiter mit [`EXERCISES.md`, Abschnitt *Vorbereitung*](https://githu
 | Image-Download bricht ab | `./docker-run.sh bash` erneut; WLAN prüfen; Helfer rufen |
 | `Permission denied` bei `./upload.sh` | `chmod +x *.sh` |
 | `WARNUNG: INFOMANIAK_PRODUCT_ID … nicht gesetzt` / `method_not_found` | Helfer rufen (Workshop-Image fehlt?) |
-| `FEHLER: http://… nicht erreichbar` | IP in `.gplug` falsch, Notebook nicht im Workshop-WLAN, oder VPN getrennt (Schritt 4 B) |
+| `FEHLER: http://… nicht erreichbar` | Emulator läuft nicht: `docker compose up -d emulator` (Schritt 3b) |
+| *Auf gPlug übertragen* meldet `nicht erreichbar` | IP falsch, Notebook nicht im Workshop-WLAN, oder VPN getrennt (Schritt 4 B) |
+| *Auf gPlug übertragen* meldet `HTTP 401` | Web-Passwort des gPlug eintragen, Benutzer `admin` |
 | Upload meldet `Nicht genug Speicherplatz` | `./upload.sh` erneut ausführen |
 | `!! heap_free … < 100 kB: Gerät wird neu gestartet` | normal, das Skript wartet selbst (ca. 20 s) |
 | Chart fehlt, Uhrzeit falsch | `Timezone 99` vergessen, Schritt 5.2 |
@@ -370,7 +421,6 @@ Alles grün: weiter mit [`EXERCISES.md`, Abschnitt *Vorbereitung*](https://githu
 
 - gPlug zurück ins Heim-WLAN: zu Hause einstecken, er öffnet wieder sein eigenes WLAN; Schritt 4
   mit dem Heim-WLAN wiederholen.
-- Am Smart Meter echte Werte statt Simulator: in `app/spot.be` `"sim": false`, `./upload.sh app/spot.be`.
 - Weiterarbeiten mit KI: [`SETUP_OPENCODE.md`](SETUP_OPENCODE.md); ohne KI, mit Editor und Upload
   von Hand: [`SETUP_OHNE_KI.md`](SETUP_OHNE_KI.md).
 - Variante B: Image lokal bauen mit `.\docker-run.ps1 --build`.

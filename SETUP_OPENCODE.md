@@ -66,15 +66,16 @@ müssen gesetzt sein.
 
 Gesetzte `INFOMANIAK_*`-Variablen haben Vorrang vor dem Zugang im Image, `GPLUG` wird
 durchgereicht. Sitzungen bleiben im Docker-Volume `gplug-workshop-data`. Im Image sind auch
-`berry` (Desktop-Test) und `git`. Das gPlug ist aus dem Container nur über seine **IP** erreichbar
-(`.gplug`), `.local`-Namen gehen nicht.
+`berry` (Desktop-Test) und `git`. Die Skripte im Container reden mit dem gPlug-Emulator
+(`docker compose up -d emulator` **vor** `./docker-run.sh`, dann hängt der Container im Netz
+`gplug-emu`). Auf den gPlug lädst du selbst im Bedienfeld `http://localhost:8080/emu`.
 
 **Ohne Docker** (nur wenn Docker nicht läuft): `curl -fsSL https://opencode.ai/v2/install | bash`
 (ohne `/v2` kommt opencode 1.x; bestehendes 1.x: `opencode upgrade --major`), dann im Repo-Ordner
 `opencode`. Der Agent sieht dann grundsätzlich das ganze Notebook; `opencode.json` und `AGENTS.md`
 begrenzen das, ersetzen die Isolation aber nicht: Shell-Befehle vor dem Bestätigen lesen.
 
-Nach dem Start: unten im TUI steht `Qwen3.5 122B-A10B (Infomaniak AI (Schweiz))`. Erste Frage:
+Nach dem Start: unten im TUI steht `Qwen3.8 27B (Infomaniak AI (Schweiz))`. Erste Frage:
 `Lies app/spot.be. Erkläre in 5 Sätzen, was die App tut.` `AGENTS.md` wird automatisch geladen,
 `/init` ist nicht nötig.
 
@@ -96,7 +97,7 @@ beim Start im Repo-Ordner. Kern davon:
   "baseURL": "https://api.infomaniak.com/2/ai/{env:INFOMANIAK_PRODUCT_ID}/openai/v1",
   "apiKey": "{env:INFOMANIAK_API_KEY}"
 },
-"model": "infomaniak/Qwen/Qwen3.5-122B-A10B-FP8",
+"model": "infomaniak/Qwen/Qwen3.8-27B-FP8",
 "small_model": "infomaniak/mistralai/Ministral-3-14B-Instruct-2512"
 ```
 
@@ -107,16 +108,21 @@ opencode: `/connect` → **Other** → `infomaniak`; `INFOMANIAK_PRODUCT_ID` bra
 
 ## 6. Modell wählen
 
-Wichtig für Agenten ist zuverlässiges **Tool Calling**. Preise pro 1 Mio. Tokens (in/out) laut
-[models.dev](https://models.dev), Stand Oktober 2026.
+Wichtig für Agenten ist zuverlässiges **Tool Calling**. Preise in CHF pro 1 Mio. Tokens (in/out)
+laut [Infomaniak](https://www.infomaniak.com/en/hosting/ai-services/prices), Stand Dezember 2026.
 
 | Modell-ID | Kontext | Preis in/out | Einsatz |
 |---|---|---|---|
-| `Qwen/Qwen3.5-122B-A10B-FP8` | 200k | 0.50 / 3.97 | **Standard**: schnell, gut im Coden, günstig |
-| `moonshotai/Kimi-K2.6` | 256k | 0.74 / 3.72 | stärkster Agent, bei kniffligen Aufgaben |
-| `Qwen/Qwen3.5-397B-A17B-FP8` | 200k | 0.99 / 4.46 | Fallback, wenn 122B nicht weiterkommt |
-| `mistralai/Mistral-Small-4-119B-2603` | 256k | 0.25 / 0.93 | günstig, europäisch |
-| `mistralai/Ministral-3-14B-Instruct-2512` | 100k | 0.37 / 0.50 | `small_model`, Nebenaufgaben |
+| `Qwen/Qwen3.8-27B-FP8` | 100k | 0.40 / 3.00 | **Standard**: Workshop Schritt 0–5 komplett durchgespielt |
+| `moonshotai/Kimi-K2.6` | 256k | 0.60 / 3.00 | stärkster Agent, bei kniffligen Aufgaben |
+| `Qwen/Qwen3.5-397B-A17B-FP8` | 200k | 0.80 / 3.60 | Fallback, wenn 27B nicht weiterkommt |
+| `mistralai/Mistral-Small-4-119B-2603` | 256k | 0.20 / 0.75 | günstig, europäisch |
+| `mistralai/Ministral-3-14B-Instruct-2512` | 100k | 0.30 / 0.40 | `small_model`, Nebenaufgaben |
+
+**Kosten:** Ein Durchlauf aller Schritte 0–5 mit Qwen3.8 27B in *einer* Sitzung brauchte 12 Mio.
+Tokens, davon 10 Mio. wiederholt gesendeter Gesprächsverlauf (1.7–5.8 CHF, je nachdem ob Infomaniak
+den Verlauf günstiger verrechnet). Pro Schritt eine neue Sitzung (`/new`) hält den Verlauf kurz.
+Verbrauch: Infomaniak-Manager → AI Tools → Verbrauch.
 
 Weitere Modelle in `opencode.json` unter `models` ergänzen (ID exakt wie in der Liste aus
 Schritt 3). Embedding-Modelle (`bge_…`, `mini_lm_…`) taugen nicht für Agenten.
@@ -153,9 +159,9 @@ Ohne Docker geht auch `export ANTHROPIC_API_KEY=…`. Fest einstellen: in `openc
 | Provider `infomaniak` fehlt in `/models` | opencode nicht im Repo-Ordner gestartet, oder JSON-Fehler in `opencode.json` |
 | `method_not_found` | `INFOMANIAK_PRODUCT_ID` im aktuellen Terminal nicht gesetzt, Schritt 3 |
 | `model not found` | Modell-ID weicht ab, Liste aus Schritt 3 prüfen |
-| Agent «redet» nur, ändert nichts | `plan`-Agent aktiv (`Shift+Tab`), oder Modell schwach im Tool Calling: Qwen3.5 oder Kimi K2.6 |
+| Agent «redet» nur, ändert nichts | `plan`-Agent aktiv (`Shift+Tab`), oder Modell schwach im Tool Calling: Qwen3.8 27B oder Kimi K2.6 |
 | Antworten brechen ab | `limit.output` des Modells in `opencode.json` erhöhen |
-| Agent erreicht gPlug im Container nicht | IP statt `.local`-Name in `.gplug`; gleiches WLAN |
+| Agent erreicht den Emulator nicht | `docker compose up -d emulator`, danach `./docker-run.sh` neu starten |
 | Datei im Container gehört `root` (Linux) | Container mit `./docker-run.sh` starten, nicht direkt `docker run` |
 | Kosten im Blick behalten | Infomaniak-Manager → AI Tools → Verbrauch |
 

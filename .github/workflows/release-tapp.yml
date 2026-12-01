@@ -1,4 +1,4 @@
-# Tag v<VERSION> pushen -> spot.tapp und spot-sim.tapp als GitHub-Release veröffentlichen.
+# Tag v<VERSION> pushen -> spot.tapp als GitHub-Release veröffentlichen.
 name: Release tapp
 
 on:
@@ -17,7 +17,10 @@ jobs:
       - name: Tag muss zu VERSION passen
         run: test "$GITHUB_REF_NAME" = "v$(cat VERSION)"
 
-      - name: tapp bauen
+      - name: Berry-Compiler (Emulator-Image, Tasmota 15.3)
+        run: docker build -t gplug-workshop-emulator emulator
+
+      - name: tapp bauen (kompakt, Bytecode-Prüfung)
         run: tools/build_tapp.sh dist
 
       - name: Release erstellen
@@ -27,10 +30,7 @@ jobs:
           cat > dist/notes.md <<'NOTES'
           Referenz-App als Tasmota-App für den gPlug (Tasmota >= 15.3.0, ESP32-C3).
 
-          **Nur eine Datei installieren:**
-
-          - `spot.tapp` – am Smart Meter (`"sim": false`, ohne Simulator-Code)
-          - `spot-sim.tapp` – ohne Smart Meter, Simulator mit Fake-Daten (`"sim": true`)
+          Die App liest den Einspeisezähler des Smart Meter und echte BKW-Preise.
 
           **Installation:**
 
@@ -43,21 +43,7 @@ jobs:
 
           **Update:** neue Datei hochladen (ersetzt die alte), neu starten.
 
-          **Simulator (`spot-sim.tapp`):** zum Ausprobieren ohne Smart Meter, Werte nur für Demos.
-
-          - Einspeisung: vollständig simuliert, auch die Vortage. Der echte Zähler wird nicht gelesen.
-          - Preise heute: echte BKW-Preise, aber von 12 bis 15 Uhr immer durch ein künstliches
-            Mittagstief ersetzt (um 13:30 Uhr ca. -8 Rp.). Fehlende Stunden kommen vom Folgetag, sonst
-            aus einer Fake-Kurve.
-          - Preise morgen: echt, sobald BKW sie liefert.
-          - Preise gestern und vorgestern: Fake-Kurve, solange keine Werte vorliegen.
-          - Ohne Netz: Heute und Vortage laufen komplett mit Fake-Preisen.
-
-          Vergütung, `SpotPrices` und CSV-Dateien enthalten diese simulierten Werte. `spot.tapp`
-          nutzt nur den echten Zähler und echte BKW-Preise; der Simulator ist darin nicht enthalten
-          (kleinere Datei, ca. 2 kB weniger Berry-Heap).
-
           Die installierte Version steht in der WebUI in der Zeile *App* und im Log beim Start.
           NOTES
-          gh release create "$GITHUB_REF_NAME" dist/spot.tapp dist/spot-sim.tapp \
+          gh release create "$GITHUB_REF_NAME" dist/spot.tapp \
             --title "$GITHUB_REF_NAME" --notes-file dist/notes.md

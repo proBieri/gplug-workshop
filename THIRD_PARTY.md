@@ -8,6 +8,8 @@ Eigener Code und eigene Dokumente: MIT, siehe `LICENSE`.
 | `reference/read_sensors_*.json` | Ausgabe eigener gPlug-Geräte | Messwerte, ohne Schlüssel |
 | `TASMOTA_BERRY_API.md` | Zusammenfassung von <https://tasmota.github.io/docs/Berry/> (Tasmota, GPL-3.0) | Eigene Verdichtung, Quelle genannt |
 | BKW-Tarifdaten (`bkw.json`, `app/spot_*.csv`) | <https://api.bkw.ch/api/dyntariffs/> | Swagger nennt weder Lizenz noch Nutzungsbedingungen; Zweck laut BKW: Energiemanagement, Prognose. Daten werden live geholt, `bkw.json` nicht committen |
+| gPlug-Emulator (`emulator/`) | Michael Bieri, <https://github.com/proBieri/glue-workshop-smart-energy> (Ordner `emulator/`, Stand `b7b3710`, 12.11.2026) | MIT, Lizenztext in `emulator/LICENSE`. Vereinfachte Kopie: ohne build.sh/.tapp, Tests, Agent-Container und Referenzlösung; ergänzt um `/ufsu`, `/ufsd`, `/cs`, `BrRestart` und `load()` aus dem Dateisystem |
+| Berry-Interpreter (Docker-Build Emulator) | Tasmota v15.3.0, `lib/libesp32/berry` (<https://github.com/arendst/Tasmota>) | MIT (Berry), wird beim Build geladen |
 | Berry-Interpreter (Docker-Build) | <https://github.com/berry-lang/berry> | MIT, wird beim Build geladen |
 | opencode (Docker-Build) | <https://opencode.ai> | wird beim Build geladen, nicht im Repo |
 

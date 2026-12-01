@@ -23,7 +23,7 @@ dasselbe Hello World **mit opencode** (Schritt 0), dann vom **Starter** (nur Pre
 | Starter | – | Preislinie, 1 Tag, ¼ h | – |
 | 0 Hello World (Teil B) | `app/hello_agent.be` von opencode schreiben, hochladen und laden lassen | Zeile «Hallo opencode» in der WebUI, `HELLO:` im Log | Vom Ein-Satz-Prompt zum vollständigen Prompt: was fehlt, rät der Agent; plan und build unterscheiden |
 | 1 Energie-Balken | Einspeisung pro ¼ h als grüne Balken, eigene kWh-Achse links | Solarkurve unter der Preislinie | Kontext geben: Erweiterungspunkt und Datenquelle nennen |
-| 2 Negativpreis | Balken orange bei Preis < 0, Bereich unter 0 Rp. schattiert, Legende | Mittagstief fällt auf | Kleine, prüfbare Aufgabe; Testfall benennen (Sim: Mittagstief < 0) |
+| 2 Negativpreis | Balken orange bei Preis < 0, Bereich unter 0 Rp. schattiert, Legende | Mittagstief fällt auf | Kleine, prüfbare Aufgabe; Testfall benennen (Emulator: Mittagstief < 0) |
 | 3 3 Tage, Stundenwerte | x-Achse 72 h, Tagesnamen, 00/12-Marken; Stunde = Mittel (Preis) bzw. Summe (Energie) | Do–Sa wie im Zielbild | Umbauen statt anbauen; Heap vorher/nachher messen |
 | 4 Vergütungs-Chart | Zweites Chart darunter: CHF/h gelb/rot, Σ über 3 Tage | Zielbild komplett | Auf eigenem Ergebnis aufbauen; Wiederverwendung einfordern |
 | 5 2 Tage, Viertelstunden | 192 ¼-h-Werte: gestern + heute, ab Preisen für morgen heute + morgen; Preis als Treppe | Preisspitzen innerhalb der Stunde sichtbar | Konstanten statt Zahlen; Kosten (Bytes, ms, Heap) messen lassen |
@@ -32,6 +32,13 @@ dasselbe Hello World **mit opencode** (Schritt 0), dann vom **Starter** (nur Pre
 jedem Schritt. Wer hängen bleibt, kopiert selbst den passenden nach `app/spot.be`.
 
 </details>
+
+> **Emulator zuerst.** Der Agent lädt jede Änderung in den gPlug-Emulator auf dem Notebook
+> (`upload.sh`, WebUI `http://localhost:8080/`), dort prüfst du sie. Einen guten Stand überträgst du
+> selbst auf deinen gPlug: Bedienfeld `http://localhost:8080/emu`, *Auf gPlug hochladen* (Runbook
+> Schritt 7). Unterschiede: `heap_free` ist im Emulator nur eine Schätzung (die 100-kB-Grenze gilt auf
+> dem gPlug, nach dem Übertragen steht der echte Wert im Log), Zähler und BKW-API sind simuliert, die
+> Konsole steckt im *Emulator-Bedienfeld*. Ohne gPlug geht die ganze Übung im Emulator.
 
 ---
 
@@ -45,13 +52,14 @@ Nur Texteditor und Browser. Kein opencode, kein Terminal, keine Skripte.
 laden → laufen lassen → Resultat ansehen → ändern.** In der WebUI steht die Zeile «Hallo gPlug».
 
 Kursleitung zeigt es am Beamer (3 min), danach alle selbst. Punkt für Punkt aufklappen. Wenn die
-Zeile steht und aufgeräumt ist, weiter mit Schritt 7 im Runbook deines Systems (Starter aufs Gerät), danach
+Zeile steht und aufgeräumt ist, weiter mit Schritt 7 im Runbook deines Systems (Starter in den Emulator, dann auf den gPlug), danach
 hier bei *Teil B*.
 
 <details open>
 <summary><b>Schritt 0 – Anleitung</b> (zuklappen, wenn erledigt)</summary>
 
-Menünamen wie auf dem gPlug (deutsch), in Klammern englisch.
+Menünamen wie auf dem gPlug (deutsch), in Klammern englisch. **Im Emulator:** *Dateisystem
+verwalten* liegt direkt auf der Startseite, die *Konsole* im *Emulator-Bedienfeld*.
 
 <details>
 <summary><b>Die App <code>app/hello.be</code></b></summary>
@@ -174,14 +182,16 @@ die App `app/spot.be`.
 
 ## Vorbereitung (5 min)
 
-Der Starter ist auf dem Gerät (Runbook deines Systems, Schritt 7; Übersicht `RUNBOOK.md`).
+Der Starter läuft im Emulator, wenn möglich auch auf dem gPlug (Runbook deines Systems, Schritt 7;
+Übersicht `RUNBOOK.md`).
 
-1. Geräte-IP prüfen (RUNBOOK, Schritt 7.1): `cat .gplug`
-2. Gerät antwortet mit `"Sim":true`. **`HeapFree` notieren** (Ausgangswert, z.B. 125).
+1. Emulator läuft: `http://localhost:8080/` zeigt die Preislinie (sonst `docker compose up -d emulator`).
+2. Emulator antwortet mit `SpotStatus` (drei Tage in `Days`). **`HeapFree` notieren** (Ausgangswert im Emulator, z.B. 104;
+   auf dem gPlug zeigt *Auf gPlug hochladen* den echten Wert).
    ```sh
    ./brcmd.sh 'tasmota.cmd("SpotStatus")'
    ```
-3. WebUI des gPlug im Browser offen lassen (`http://192.168.x.y`).
+3. WebUI des Emulators (`http://localhost:8080/`) und das Bedienfeld (`/emu`) im Browser offen lassen.
 4. opencode starten: `./docker-run.sh` (ohne Docker: `opencode` im Repo-Ordner; Windows mit
    PowerShell: `.\docker-run.ps1`).
 5. Prompts kopierst du aus diesem Dokument und fügst sie in opencode ein: macOS **Cmd+V**, Windows
@@ -196,14 +206,18 @@ Ausgangspunkt für Schritt 1, Stand auch in `app/steps/spot_0.be`.
 
 Daten vollständig, Darstellung minimal:
 
-- Im Hintergrund: Preisabruf (F1), Zähler mit Simulator inkl. Zeitraffer, `Po` und gefüllten
-  Vortagen (F2), Tages-CSV (F4), `SpotPrices` (F5). Der Speicher hält **3 Tage** Preise und Energie.
+- Im Hintergrund: Preisabruf (F1), Einspeisezähler des Smart Meter alle 15 min (F2), Tages-CSV
+  (F4), `SpotPrices` (F5). Der Speicher hält **3 Tage** Preise und Energie.
 - Textzeilen über dem Chart: Spotpreis jetzt, Einspeisung heute, Vergütung heute. Damit sind die
   Daten sichtbar, bevor sie gezeichnet werden; Schritt 1 lässt sich an «Einspeisung heute» prüfen.
 - Chart: **nur die Preislinie** (cyan, `COL_PRICE`), 1 Tag mit 96 ¼-h-Werten, Achse Rp./kWh
   rechts, Nulllinie, «jetzt»-Marke (grau), Legende aus `chart_curves()`. Farben wie im Zielbild;
   `COL_ENERGY` (grün), `COL_NEG` (orange), `COL_PAY` (gelb), `COL_COST` (rot) sind schon definiert.
-- Simulator gibt dem heutigen Tag ein Mittagstief mit negativen Preisen (Testfall Schritt 2).
+- Die App enthält keinen Simulator. Zähler und BKW-Preise simuliert der **Emulator**: Er spielt
+  beim Start der App die letzten 2 Tage vor (Vortage im Chart) und gibt jedem Tag ein Mittagstief
+  mit negativen Preisen von 12 bis 15 Uhr (Testfall Schritt 2). Auf dem gPlug zeigt dieselbe App
+  echte Werte: Vortage füllen sich erst mit der Zeit, negative Preise gibt es nur, wenn BKW sie
+  liefert.
 - Vorhandene Helfer: `chart_curves()`, `send_polyline(...)`, `value_range(...)`, `nice_range(...)`
   (runde Achsenstufen), `y_scale(...)`, `send_data_attr(...)` (Werte für den Cursor),
   Farbkonstanten `COL_...`, Datenzugriff `self.store.price(key, slot)` (1/10'000 CHF/kWh) und
@@ -231,6 +245,12 @@ Gesprächsverlauf bleibt erhalten.
 > **⚠️ Stolperstein** – was hier typischerweise schiefgeht.
 
 Merkregel: **planen = plan, alles andere = build.** opencode startet im **build**-Agent.
+
+> [!TIP]
+> **Neuer Schritt = neue Sitzung:** vor jedem Schritt `/new` eingeben. Der Agent schickt bei jeder
+> Anfrage den ganzen Gesprächsverlauf mit; über alle Schritte in einer Sitzung waren das im Test
+> 10 Mio. Tokens, fast alles alter Verlauf. Die Prompts der Schritte lesen alles Nötige neu
+> (`@AGENTS.md`, `@app/spot.be`), der Agent verliert dabei nichts.
 
 ## Schritt 0 – Hello World mit opencode (alle, ~10 min)
 
@@ -490,7 +510,7 @@ nicht» rät er.
 
 Browser: Seite **neu laden** (sonst fehlen Chart oder Cursor). Erwartet:
 
-- Grüne Balken mit Tageskurve (Sim: Maximum um 12:40, Sockel 0.075 kWh/¼ h).
+- Grüne Balken tagsüber (Emulator: etwa 8 bis 17 Uhr, um 12 Uhr eine Delle vom Kochen), nachts keine.
 - Achse links in kWh, Preisachse rechts unverändert, Legende mit «Einspeisung».
 - Summe der Balken ≈ «Einspeisung heute» in der Kopfzeile.
 
@@ -502,7 +522,7 @@ Browser: Seite **neu laden** (sonst fehlen Chart oder Cursor). Erwartet:
 > **falsche Skala** (Balken mit Preis-Skala gezeichnet und nur 1–2 Pixel hoch; Achse zeigt «30»
 > statt «0.30» kWh; Balkenhöhe passt nicht zur Achse).
 >
-> **Selbst nachrechnen:** Höchster Balken = Zahl oben an der kWh-Achse? Sockel ≈ 0.075 kWh?
+> **Selbst nachrechnen:** Höchster Balken = Zahl oben an der kWh-Achse? Nachts 0?
 > Summe ≈ «Einspeisung heute»? Stimmt eine Zahl nicht: mit konkreten Werten zurück an den
 > Agenten (🟢 BUILD).
 
@@ -546,7 +566,7 @@ der Nulllinie halbtransparent schattieren mit Text "negativer Preis", nur wenn d
 Preise hat. Legendeneintrag "Einspeisung bei Preis < 0" in Orange.
 
 Nichts anderes ändern. Nenne im Plan, wie du prüfst, dass orange Balken genau bei negativem
-Preis erscheinen (der Simulator liefert heute ein Mittagstief < 0). Noch nichts ändern.
+Preis erscheinen (der Emulator liefert heute ein Mittagstief < 0). Noch nichts ändern.
 ```
 
 *Warum ein Testfall im Prompt?* «Orange genau dort, wo der Preis < 0 ist» kann der Agent
@@ -609,7 +629,9 @@ diff spot_schritt1.be app/spot.be | head -40      # wenige Stellen (oder git dif
 
 Browser: Seite **neu laden**. Erwartet:
 
-- Orange Balken genau dort, wo die Preislinie unter 0 liegt (Sim: Mittagstief), sonst grün.
+- Orange Balken genau dort, wo die Preislinie unter 0 liegt (Emulator: Mittagstief 12–15 Uhr),
+  sonst grün. Vor 15 Uhr fehlen die Balken des Mittagstiefs noch (Zukunft): im Bedienfeld `/emu`
+  die Uhr mit **+6 h** vorstellen, dann die WebUI neu laden.
 - Schattierung mit Text «negativer Preis» unter der Nulllinie, Legendeneintrag in Orange.
 - Balkenhöhen wie nach Schritt 1.
 
@@ -630,7 +652,7 @@ Hängen geblieben? `cp app/steps/spot_2.be app/spot.be && ./upload.sh app/spot.b
 
 </details>
 
-**Pflichtteil geschafft.** Ablauf ab jetzt: 🔵 planen → Plan prüfen → 🟢 umsetzen → Log lesen →
+**Pflichtteil geschafft.** Ablauf ab jetzt: `/new` → 🔵 planen → Plan prüfen → 🟢 umsetzen → Log lesen →
 Heap und WebUI prüfen → sichern.
 
 ## Schritt 3 – 3 Tage mit Stundenwerten (für Schnelle, ~20 min)
@@ -668,6 +690,10 @@ tiefer als vorher.
 
 > **⚠️ Kopieren statt umbauen** (`send_x_axis_3d`, `value_range2`): «Bau die bestehende Methode
 > um, lösche die Kopie.»
+>
+> **⚠️ Tagesnamen englisch** («Tue 01.12.» statt «Di 01.12.»): `tasmota.strftime("%a")` liefert auf
+> dem Gerät englische Namen. «Nimm eine eigene Liste ["So","Mo",…] mit dem Wochentag aus
+> tasmota.time_dump.»
 
 <details>
 <summary>Vorgaben im Detail</summary>
@@ -847,7 +873,8 @@ die Darstellung fasst zusammen.
   Chart: «Vergütung CHF/¼h». Cursor zeigt die Viertelstunde (`data-m` = 15).
 - **Kosten messen und melden**: Grösse von `/spot.svg` im Desktop-Harness (`SVG … bytes`),
   Laufzeit von `fill_values` auf dem Gerät, Heap vor/nach. Grenzen: SVG < 16 kB, Heap > 100 kB.
-- Referenzwerte (`app/steps/spot_5.be`): Harness `SVG … bytes = 12204` (Schritt 4: 7010),
+- Referenzwerte (`app/steps/spot_5.be`): Harness mit frischer `bkw.json` (nur der heutige Tag hat
+  Werte) `SVG … bytes` ≈ 8800 (Schritt 4: ≈ 5000); im Emulator mit 2 vollen Tagen ≈ 13.6 kB,
   `fill_values` 57 ms auf dem C3, Heap 111 kB stabil nach mehrfachem Rendern.
 
 </details>

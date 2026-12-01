@@ -17,7 +17,8 @@ Befehle für Linux, macOS und Ubuntu in WSL. Windows mit PowerShell:
 
 Dieselben Skripte wie am Workshop, nur rufst du sie selbst auf.
 
-1. IP eintragen (einmal, nach WLAN-Wechsel neu):
+1. IP eintragen (einmal, nach WLAN-Wechsel neu). Ohne `.gplug` reden die Skripte mit dem
+   gPlug-Emulator (`docker compose up -d emulator`), mit IP direkt mit dem gPlug:
    ```sh
    printf 'gPlug-IP: '; read -r ip; echo "$ip" > .gplug
    ```

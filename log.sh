@@ -1,14 +1,21 @@
 #!/bin/sh
-# log.sh – letzte Zeilen der Tasmota-Konsole holen.
+# log.sh – letzte Zeilen der Tasmota-Konsole (Emulator) holen.
 #   ./log.sh        letzte 40 Zeilen, ohne periodische SENSOR/STATE-Telemetrie
 #   ./log.sh 100    letzte 100 Zeilen
 #   ./log.sh -a     alles, ungefiltert
-# Gerät: Umgebungsvariable GPLUG oder Datei .gplug (IP oder Hostname, eine Zeile).
+# Ziel: gPlug-Emulator; Ausnahme Umgebungsvariable GPLUG oder Datei .gplug (IP oder emu).
 set -eu
 
 dev="${GPLUG:-}"
 [ -z "$dev" ] && [ -f "$(dirname "$0")/.gplug" ] && dev=$(tr -d ' \r\n' < "$(dirname "$0")/.gplug")
-[ -z "$dev" ] && { echo "FEHLER: Gerät unbekannt. 'export GPLUG=<ip>' oder IP in .gplug eintragen." >&2; exit 2; }
+# Standard: gPlug-Emulator (docker compose up -d emulator). Auf den echten gPlug lädt der Mensch
+# aus dem Bedienfeld (http://localhost:8080/emu). GPLUG/.gplug mit IP nur für die Kursleitung.
+[ -z "$dev" ] && dev=emu
+if [ "$dev" = "emu" ]; then
+  if getent hosts emulator >/dev/null 2>&1; then dev="emulator:8080"          # Agent-Container im Netz gplug-emu
+  elif [ -f /.dockerenv ] || [ -f /run/.containerenv ]; then dev="host.docker.internal:${EMU_PORT:-8080}"
+  else dev="localhost:${EMU_PORT:-8080}"; fi
+fi
 
 n=40 all=0
 case "${1:-}" in

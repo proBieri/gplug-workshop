@@ -39,7 +39,12 @@ Ein Runbook pro System, Schritt für Schritt mit erwarteter Ausgabe. Übersicht:
 
 Danach läuft der Agent opencode im Docker-Container (Zugang zum Sprachmodell eingebaut, gilt nur
 am Workshop-Tag), der gPlug ist im Workshop-WLAN und zeigt den Starter: die Preislinie eines Tages
-(Simulator, kein Smart Meter nötig).
+(Smart Meter nicht nötig; Zähler und Preise simuliert der Emulator).
+
+**Emulator zuerst:** Jede Änderung landet im gPlug-Emulator auf dem Notebook
+(`docker compose up -d emulator`, `http://localhost:8080/`; Runbook Schritt 3b). Auf den eigenen gPlug
+lädt man im Bedienfeld mit *Auf gPlug hochladen* (IP, Benutzer, Passwort). Ohne gPlug geht die ganze
+Übung im Emulator.
 
 ## Übung (65 min)
 
@@ -60,8 +65,8 @@ kopieren.
 
 ## Nach dem Workshop
 
-- gPlug zurück ins Heim-WLAN, am Smart Meter Simulator ausschalten: Runbook deines Systems,
-  Abschnitt *Nach dem Workshop*.
+- gPlug zurück ins Heim-WLAN: Runbook deines Systems, Abschnitt *Nach dem Workshop*. Die App
+  liest dort den echten Zähler.
 - Weiterarbeiten mit eigenem Zugang zum Sprachmodell: [`SETUP_OPENCODE.md`](SETUP_OPENCODE.md).
 - Weiterarbeiten ohne KI, nur mit Texteditor und Upload von Hand:
   [`SETUP_OHNE_KI.md`](SETUP_OHNE_KI.md).
@@ -74,17 +79,16 @@ kopieren.
 - **Preise**: BKW-API `dyntariffs/v1/Tariffs/energyreturn`, 96 Viertelstundenwerte pro Tag,
   stündlich geprüft, nur bei Bedarf abgerufen. ~21 kB JSON wird sofort nach dem Parsen freigegeben.
 - **Zähler**: Export-Zählerstand aus dem gPlug-Script (`z.Eo`), alle 15 min, Delta auf 0.01 kWh.
-  Ohne Smart Meter läuft ein Simulator (`sim: true`) mit Leistung `Po`, Zeitraffer (`sim_tick`
-  5/15/60 min) und gefüllten Vortagen; der heutige Tag bekommt ein Mittagstief mit Negativpreisen.
+  Die App hat keinen Simulator: Zähler und BKW-Preise simuliert der Emulator (2 Tage Vorlauf,
+  Mittagstief mit Negativpreisen 12–15 Uhr, Zeitraffer im Bedienfeld).
 - **WebUI**: Kopfzeilen (Preis jetzt, Einspeisung heute, Vergütung heute) + SVG-Chart über 3 Tage
   mit Stundenwerten (Einspeisung, Spotpreis, Vergütung), Cursor mit Werten, oberhalb des
   Tasmota-Hauptmenüs. Der Starter (`app/spot.be`) zeigt nur die Preislinie eines Tages.
 - **CSV**: eine Zeile pro Tag in `spot_YYYY-MM.csv` (`Datum;Energie_kWh;Verguetung_CHF`),
   maximal zwei Monatsdateien.
-- **Commands**: `SpotPrices` (nächste 10 h als JSON), `SpotPrices 15`, `SpotStatus`,
+- **Commands**: `SpotPrices` (nächste 10 h als JSON in Viertelstunden), `SpotPrices 60` (Stundenmittel), `SpotStatus`,
   `SpotFetch`, `SpotFetch file`, `SpotTick`.
-- **Telemetrie**: `"Spot":{"Price","EnergyToday","RevenueToday"}` im Tele-JSON, im Sim-Modus
-  zusätzlich `"Po"`.
+- **Telemetrie**: `"Spot":{"Price","EnergyToday","RevenueToday"}` im Tele-JSON.
 
 Speicher: 4 Tage × 100 Slots × 2 Byte je für Preis und Energie, ca. 1.6 kB RAM. Freier Heap
 mit geladener App ~110 kB.
@@ -117,14 +121,20 @@ Konfiguration am Anfang von `app/spot.be` (`spot_cfg`): `sim`, `meter_path`, `da
 - `app/steps/hello_agent.be` – Musterlösung Schritt 0 mit opencode (Teil B).
 - `RUNBOOK_WINDOWS.md`, `RUNBOOK_MACOS.md`, `RUNBOOK_LINUX.md` – Schritte 2 und 4–6 sind in allen
   drei gleich; Änderungen dort in allen dreien nachführen.
-- `tools/build_tapp.sh` – `app/steps/spot_4.be` als `dist/spot.tapp` (Smart Meter) und
-  `dist/spot-sim.tapp` (Simulator) packen.
+- `tools/build_tapp.sh` – `app/steps/spot_4.be` als `dist/spot.tapp` packen, kompakt ohne Kommentare
+  (`emulator/minify_be.py`, ~27 statt 46 kB); prüft mit dem Berry-Compiler (`emulator/bytecode.be`), dass
+  der Bytecode gleich bleibt. Braucht `berry` oder das Emulator-Image.
 - `tools/make_steps.py` – erzeugt Starter und Checkpoints 1–3 aus `spot_4.be` (ohne Option nur
   prüfen, `--write` schreibt). Nach Änderungen alle Stände mit dem Harness prüfen.
-- `app/desktop_harness.be` – simuliert einen Tag auf dem PC (`berry`, braucht `bkw.json`), endet
+- `app/desktop_harness.be` – spielt einen Tag auf dem PC durch (Zähler `z.Eo` als Stub) (`berry`, braucht `bkw.json`), endet
   mit `HARNESS OK`. `app/persist.be`, `app/path.be` – Stubs nur dafür.
 - `reference/` – `read_sensors`-Samples (gPlug L+G E450, Kamstrup).
 - `docs/build-pdf.sh` – `EXERCISES.md` als A4-PDF (pandoc + Chrome).
+- `emulator/`, `docker-compose.yml` – gPlug-Emulator (vereinfachte Kopie des Emulators von Michael
+  Bieri, MIT): Tasmota-WebUI, `/cm`, `/cs`, `/ufsu`, Zähler und BKW-API simuliert (2 Tage
+  Vorlauf bei jedem App-Start, Mittagstief < 0 von 12 bis 15 Uhr), Zeitraffer im Bedienfeld `/emu`, dort *Auf gPlug übertragen* (`emulator/geraet.py`: aktueller Build als ein `/spot.tapp`, kompakt mit Bytecode-Prüfung; auch zum Herunterladen). Dateisystem
+  in `emulator/fs/`, IP/Benutzer in `emulator/data/`. Nur an `127.0.0.1` gebunden. Lokal ohne Docker:
+  `PATH=<tasmota-berry>:$PATH python3 emulator/server.py`.
 - `Dockerfile`, `docker-run.sh`, `docker-run.ps1` – Sandbox (opencode 2.0, `berry`, `git`, nur
   dieser Ordner sichtbar).
 - `TASMOTA_BERRY_API.md`, `INTENT.md` – Kontext für den Agenten: API-Spickzettel, Anforderungen.

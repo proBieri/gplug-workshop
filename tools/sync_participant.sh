@@ -30,7 +30,8 @@ rsync -a --files-from="$T/keep" "$src/" "$dst/"
 sed -i.bak '/<!-- kursleitung -->/,/<!-- \/kursleitung -->/d' "$dst/README.md" && rm "$dst/README.md.bak"
 
 # Verweise auf interne Dateien, die im Ziel ins Leere zeigen
-if grep -rnE 'WORKSHOP_PREP|INTENT\.md|THIRD_PARTY|REPLY_RFC|261021-meeting|issues/|ui-drafts|mock/' --exclude-dir=.git --exclude='*.pdf' \
+# (mock/ nur als eigener Pfad, nicht emulator/mock/)
+if grep -rnE 'WORKSHOP_PREP|INTENT\.md|THIRD_PARTY|REPLY_RFC|261021-meeting|issues/|ui-drafts|(^|[^/a-z])mock/' --exclude-dir=.git --exclude='*.pdf' \
      --exclude=.gitignore "$dst"; then
   echo "HINWEIS: obige Zeilen verweisen auf interne Dateien"
 fi
