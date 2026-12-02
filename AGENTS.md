@@ -61,7 +61,7 @@ Nützliche Prüfungen:
 ./brcmd.sh 'tasmota.cmd("SpotPrices")'        # nächste 10 h
 ./brcmd.sh 'tasmota.gc()'                      # erst aufräumen, dann:
 ./brcmd.sh 'tasmota.memory("heap_free")'      # freier Heap in kB, soll > 100 bleiben
-./brcmd.sh 'load("spot")'                     # App neu laden ohne Upload (erster Reload +20 kB, danach stabil)
+./brcmd.sh 'load("spot")'                     # App neu laden ohne Upload (Heap stabil; Preise im RAM bis zum nächsten Abruf leer)
 ```
 
 ## 4. Arbeitszyklus

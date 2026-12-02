@@ -168,7 +168,7 @@ Testgerät nach einer Agent-Sitzung mit 14 Upload-Zyklen bei 64 kB Heap (statt ~
 | Aktion | Heap-Verlust | Erholt durch |
 | --- | --- | --- |
 | `BrRestart` (jeder `upload.sh`-Lauf) | ~1 kB, ausserhalb Berry | nur `Restart 1` |
-| `load("spot")` ohne Restart, erstes Mal | ~20 kB (zweite Klassen-Kopie), danach ~0 | `BrRestart` |
+| `load("spot")` ohne Restart | ~0 kB (früher ~20 kB beim ersten Mal: Route `/spot.svg` hielt die alte Instanz; Emulator bestätigt, Gerät offen) | — |
 | Abruf alt (`get_string`) | 0 kB, aber unter ~70 kB still abgeschnitten, unter ~50 kB Reboot | — |
 | Abruf neu (`write_file` + `f.read(2048)`) | **~3 kB pro Abruf, Berry-Leck in `f.read(n)`** | nur Reboot |
 | Abruf neu (`write_file` + `f.readbytes(2048)`) | 0 kB | — |

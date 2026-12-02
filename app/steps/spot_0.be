@@ -871,7 +871,8 @@ end
 # ============================ Start ====================================
 # Erneutes load("spot") (Entwicklung): alte Instanz abmelden, sonst doppelte UI/Crons.
 import global
-if global.contains("spot") && global.spot != nil   # strict: kein direkter Zugriff auf undeklariertes `spot`
+var spot_reload = global.contains("spot") && global.spot != nil   # strict: kein direkter Zugriff auf undeklariertes `spot`
+if spot_reload
   tasmota.remove_driver(global.spot)
   tasmota.remove_cron("spot_q")
   tasmota.remove_cron("spot_h")
@@ -880,6 +881,10 @@ if global.contains("spot") && global.spot != nil   # strict: kein direkter Zugri
 end
 spot = SpotApp(spot_cfg)
 tasmota.add_driver(spot)
+# web_add_handler ruft Tasmota nur beim Start des Webservers auf. Beim Neuladen (load("spot"))
+# die Route /spot.svg selbst auf die neue Instanz umhängen, sonst liefert die alte App das Chart
+# und bleibt im Speicher.
+if spot_reload spot.web_add_handler() end
 tasmota.add_cmd("SpotPrices", /c, i, p -> spot.cmd_prices(c, i, p))
 tasmota.add_cmd("SpotFetch",  /c, i, p -> spot.cmd_fetch(c, i, p))
 tasmota.add_cmd("SpotTick",   /c, i, p -> spot.cmd_tick(c, i, p))
