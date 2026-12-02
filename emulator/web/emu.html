@@ -110,7 +110,7 @@ h3{font-size:12px;color:var(--mut);margin:12px 0 4px;font-weight:600}
 
     <section>
       <h2>Konsole</h2>
-      <form class="row" onsubmit="cmd();return false">
+      <form class="row" onsubmit="senden();return false">
         <input id="cmd" style="flex:1;min-width:200px" placeholder="z.B. SpotStatus · Status 10 · Br load(&quot;spot&quot;)" autocomplete="off">
         <button class="prim">Senden</button>
       </form>
@@ -172,7 +172,7 @@ function logs(){
     while(el.childNodes.length>1500)el.removeChild(el.firstChild);
     if(unten)el.scrollTop=el.scrollHeight;}).catch(function(){});
 }
-function cmd(){var v=$('cmd').value.trim();if(!v)return;hist.push(v);hpos=hist.length;$('cmd').value='';post('cmd',{line:v}).then(status);}
+function senden(){var v=$('cmd').value.trim();if(!v)return;hist.push(v);hpos=hist.length;$('cmd').value='';post('cmd',{line:v}).then(status);}
 $('cmd').addEventListener('keydown',function(e){if(e.key==='ArrowUp'&&hpos>0){$('cmd').value=hist[--hpos];e.preventDefault();}if(e.key==='ArrowDown'&&hpos<hist.length){hpos++;$('cmd').value=hist[hpos]||'';}});
 [].forEach.call(document.querySelectorAll('#speed [data-s]'),function(b){b.onclick=function(){post('speed',{speed:+b.dataset.s}).then(status);};});
 /* Auf- und Zuklappen merken (nur Komfort, darf fehlen) */
