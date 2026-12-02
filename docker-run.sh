@@ -41,9 +41,11 @@ user=""
 net=""
 docker network inspect gplug-emu >/dev/null 2>&1 && net="--network gplug-emu"
 
+# app/steps/ (Checkpoints, Musterlösungen) im Container leer: der Agent soll sie weder lesen noch
+# kopieren, nur der Mensch kopiert auf dem Notebook einen Stand nach app/.
 # shellcheck disable=SC2086
 exec docker run -it --rm $user $env_args $net \
   --add-host=host.docker.internal:host-gateway \
-  -v "$PWD":/work -w /work \
+  -v "$PWD":/work -w /work --tmpfs /work/app/steps:ro \
   -v gplug-workshop-data:/home/agent/.local/share/opencode \
   "$IMAGE" "$@"

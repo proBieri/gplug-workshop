@@ -45,8 +45,10 @@ $netArgs = @()
 docker network inspect gplug-emu *> $null
 if ($LASTEXITCODE -eq 0) { $netArgs = @("--network", "gplug-emu") }
 
+# app/steps/ (Checkpoints, Musterlösungen) im Container leer: der Agent soll sie weder lesen noch
+# kopieren, nur der Mensch kopiert auf dem Notebook einen Stand nach app/.
 docker run -it --rm @envArgs @netArgs `
   --add-host=host.docker.internal:host-gateway `
-  -v "${PWD}:/work" -w /work `
+  -v "${PWD}:/work" -w /work --tmpfs /work/app/steps:ro `
   -v gplug-workshop-data:/home/agent/.local/share/opencode `
   $Image @rest

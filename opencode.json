@@ -55,7 +55,13 @@
       "git diff*": "allow",
       "git log*": "allow",
       "rm *": "deny",
-      "sudo *": "deny"
+      "sudo *": "deny",
+      "*app/steps*": "deny"
+    },
+    "read": {
+      "*": "allow",
+      "app/steps/*": "deny",
+      "*/app/steps/*": "deny"
     }
   },
   "agent": {
@@ -73,7 +79,13 @@
           "./brcmd.sh*": "deny",
           "rm *": "deny",
           "sudo *": "deny",
-          "*>*": "deny"
+          "*>*": "deny",
+          "*app/steps*": "deny"
+        },
+        "read": {
+          "*": "allow",
+          "app/steps/*": "deny",
+          "*/app/steps/*": "deny"
         }
       }
     }
