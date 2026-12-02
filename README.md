@@ -46,6 +46,8 @@ am Workshop-Tag), der gPlug ist im Workshop-WLAN und zeigt den Starter: die Prei
 lädt man im Bedienfeld mit *Auf gPlug hochladen* (IP, Benutzer, Passwort). Ohne gPlug geht die ganze
 Übung im Emulator.
 
+![Emulator-Bedienfeld (`/emu`): links die Tasmota-WebUI mit der App, rechts Auf gPlug übertragen, Zeitraffer, Simulation und Konsole](docs/emulator-bedienfeld.png)
+
 ## Übung (65 min)
 
 Ablauf, Prompts und Prüfschritte: [`EXERCISES.md`](EXERCISES.md) ([PDF, A4](docs/EXERCISES.pdf)).

@@ -213,6 +213,11 @@ Bedienfeld (Schritt 7). So kannst du mit der Übung beginnen, auch wenn WLAN ode
    Erwartet: Tasmota-Startseite «gPlug Emulator», darunter die Knöpfe *Dateisystem verwalten*
    und *Emulator-Bedienfeld (Konsole)*.
 
+   Das Bedienfeld (`http://localhost:8080/emu`): links die WebUI wie auf dem gPlug, rechts oben
+   *Auf gPlug übertragen*, darunter Zeitraffer, Simulation (Zähler, BKW-API) und die Konsole.
+
+   ![Emulator-Bedienfeld: links die Tasmota-WebUI mit der App, rechts Auf gPlug übertragen, Zeitraffer, Simulation und Konsole](docs/emulator-bedienfeld.png)
+
 Den Emulator vor dem Agenten starten (`./docker-run.sh`), sonst findet der Agent ihn nicht. Er
 läuft weiter, bis du ihn stoppst (`docker compose down`).
 
@@ -220,7 +225,7 @@ läuft weiter, bis du ihn stoppst (`docker compose down`).
 |---|---|
 | `heap_free` ist eine Schätzung | Heap verbindlich (> 100 kB) |
 | Zähler und BKW-Preise simuliert: 2 Tage Vorlauf, Mittagstief < 0 von 12 bis 15 Uhr | echter Zähler und echte BKW-Preise (Vortage füllen sich erst mit der Zeit) |
-| Zeitraffer im Bedienfeld (bis 3600×) | Echtzeit |
+| Zeitraffer im Bedienfeld (1×, 10×, 100×, +1 Tag) | Echtzeit |
 
 | Symptom | Lösung |
 |---|---|
@@ -367,12 +372,12 @@ Punkte 1–2 unverändert eingeben. Für die Übung ein zweites PowerShell-Fenst
    `http://localhost:8080/emu`, Abschnitt *Auf gPlug übertragen*.
    - IP aus Schritt 4 eintragen, Benutzer `admin`. Passwort nur, wenn im gPlug ein Web-Passwort
      gesetzt ist (*Einstellungen* → *Sonstige Einstellungen* → *Web Admin Password*).
-   - *Speichern & testen*. Erwartet: `verbunden, Tasmota 15.…`.
+   - *Testen* (speichert IP und Benutzer). Erwartet: `verbunden, Tasmota 15.…`.
    - *Auf gPlug hochladen*, Rückfrage bestätigen. Übertragen wird immer der aktuelle Build aus dem
      Emulator (das, was `./upload.sh` zuletzt hochgeladen hat), als **eine** Datei `/spot.tapp`
      (kompakt ohne Kommentare). Tasmota lädt sie bei jedem Start von selbst.
 
-   Erwartet im Log darunter: `GPLUG: OK  /spot.tapp …`, `GPLUG: OK  BrRestart`, `GPLUG: OK  heap_free … kB`,
+   Erwartet in der Konsole des Bedienfelds: `GPLUG: OK  /spot.tapp …`, `GPLUG: OK  BrRestart`, `GPLUG: OK  heap_free … kB`,
    `GPLUG> TAP: Loaded Tasmota App '/spot.tapp'`, `GPLUG> … SPOT: v… geladen`, `GPLUG: fertig`. Danach
    die WebUI des gPlug neu laden: gleiches Chart.
 

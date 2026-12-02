@@ -22,7 +22,7 @@ Begriffe und Abkürzungen aus dem Workshop.
 | **¼-h / Viertelstunde** | Zeitraster der Preise und Messwerte (96 Werte pro Tag). |
 | **Slot** | Ein Viertelstunden-Eintrag im Speicher. |
 | **Simulator** | Teil des Emulators: liefert Zählerstände und BKW-Preise (mit Mittagstief < 0) und spielt beim App-Start 2 Tage vor. Die App selbst liest immer den Zähler. |
-| **Zeitraffer** | Im Bedienfeld des Emulators (`/emu`): die Uhr läuft 60- bis 3600-mal schneller oder springt um Stunden vor, das Chart füllt sich schneller. |
+| **Zeitraffer** | Im Bedienfeld des Emulators (`/emu`): die Uhr läuft 10- oder 100-mal schneller oder springt einen Tag vor, das Chart füllt sich schneller. |
 | **CSV** | Textdatei mit Semikolon-getrennten Werten, eine Zeile pro Tag. |
 | **SVG** | Vektorgrafik; das Tageschart wird als SVG in die WebUI gezeichnet. |
 | **Cursor-Band** | Helle Spalte im Chart unter der Maus; darüber stehen Zeit und Werte dieser Viertelstunde bzw. Stunde. |

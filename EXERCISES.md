@@ -192,6 +192,9 @@ Der Starter läuft im Emulator, wenn möglich auch auf dem gPlug (Runbook deines
    ./brcmd.sh 'tasmota.cmd("SpotStatus")'
    ```
 3. WebUI des Emulators (`http://localhost:8080/`) und das Bedienfeld (`/emu`) im Browser offen lassen.
+
+   ![Emulator-Bedienfeld: links die WebUI, rechts Auf gPlug übertragen, Zeitraffer, Simulation und Konsole](docs/emulator-bedienfeld.png)
+
 4. opencode starten: `./docker-run.sh` (ohne Docker: `opencode` im Repo-Ordner; Windows mit
    PowerShell: `.\docker-run.ps1`).
 5. Prompts kopierst du aus diesem Dokument und fügst sie in opencode ein: macOS **Cmd+V**, Windows
@@ -631,7 +634,8 @@ Browser: Seite **neu laden**. Erwartet:
 
 - Orange Balken genau dort, wo die Preislinie unter 0 liegt (Emulator: Mittagstief 12–15 Uhr),
   sonst grün. Vor 15 Uhr fehlen die Balken des Mittagstiefs noch (Zukunft): im Bedienfeld `/emu`
-  die Uhr mit **+6 h** vorstellen, dann die WebUI neu laden.
+  den Zeitraffer auf **100×** stellen, bis die Uhr nach 15 Uhr steht (3 h dauern knapp 2 min),
+  dann zurück auf **1×** und die WebUI neu laden.
 - Schattierung mit Text «negativer Preis» unter der Nulllinie, Legendeneintrag in Orange.
 - Balkenhöhen wie nach Schritt 1.
 
