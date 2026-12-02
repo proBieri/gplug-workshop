@@ -796,7 +796,12 @@ class _EmuTasmota
 
   # Netzwerk
   def is_network_up() return true end
-  def when_network_up(f) self.set_timer(0, f) end
+  # wie tasmota_class.be: Netz steht -> Closure sofort aufrufen (kein Timer ohne Id, der beim
+  # Neuladen die alte App-Instanz festhalten würde)
+  def when_network_up(f)
+    self.check_not_method(f)
+    f()
+  end
   def wifi(key)
     var m = {'up': true, 'ip': '127.0.0.1', 'rssi': -60, 'quality': 80, 'mac': 'AA:BB:CC:DD:EE:FF'}
     return key != nil ? m.find(key) : m
