@@ -224,7 +224,7 @@ läuft weiter, bis du ihn stoppst (`docker compose down`).
 | Emulator | gPlug |
 |---|---|
 | `heap_free` ist eine Schätzung | Heap verbindlich (> 100 kB) |
-| Zähler und BKW-Preise simuliert: 2 Tage Vorlauf, Mittagstief < 0 von 12 bis 15 Uhr | echter Zähler und echte BKW-Preise (Vortage füllen sich erst mit der Zeit) |
+| Zähler und BKW-Preise simuliert: 2 Tage Vorlauf, Mittagstief < 0 von 12 bis 15 Uhr | echter Zähler und echte BKW-Preise (Vortage füllen sich erst mit der Zeit; Upload oder Neustart nach ca. 17 Uhr: heute ohne Preise bis Mitternacht) |
 | Zeitraffer im Bedienfeld (1×, 10×, 100×, +1 Tag) | Echtzeit |
 
 | Symptom | Lösung |
@@ -380,6 +380,11 @@ Punkte 1–2 unverändert eingeben. Für die Übung ein zweites PowerShell-Fenst
    Erwartet in der Konsole des Bedienfelds: `GPLUG: OK  /spot.tapp …`, `GPLUG: OK  BrRestart`, `GPLUG: OK  heap_free … kB`,
    `GPLUG> TAP: Loaded Tasmota App '/spot.tapp'`, `GPLUG> … SPOT: v… geladen`, `GPLUG: fertig`. Danach
    die WebUI des gPlug neu laden: gleiches Chart.
+
+   **Nach ca. 17 Uhr** fehlen danach die Preise von heute bis Mitternacht («Spotpreis jetzt –»):
+   die App hält Preise nur im RAM, und BKW liefert ab der Publikation (ca. 17 Uhr) nur noch morgen.
+   Jeder Upload und Neustart löscht den RAM. Gute Stände darum vor 17 Uhr übertragen, sonst sind
+   die heutigen Preise erst am nächsten Tag wieder da (Emulator: nicht betroffen, er spielt 2 Tage vor).
 
    Eine alte `/spot.be` auf dem gPlug wird dabei entfernt, sonst liefe die App doppelt. `/autoexec.be`
    bleibt unverändert; steht dort noch `load("spot")`, lädt die Zeile nichts mehr und kann weg.

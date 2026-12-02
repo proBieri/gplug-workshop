@@ -222,7 +222,8 @@ Daten vollständig, Darstellung minimal:
   beim Start der App die letzten 2 Tage vor (Vortage im Chart) und gibt jedem Tag ein Mittagstief
   mit negativen Preisen von 12 bis 15 Uhr (Testfall Schritt 2). Auf dem gPlug zeigt dieselbe App
   echte Werte: Vortage füllen sich erst mit der Zeit, negative Preise gibt es nur, wenn BKW sie
-  liefert.
+  liefert. Preise liegen nur im RAM: nach einem Upload oder Neustart nach ca. 17 Uhr fehlt heute bis
+  Mitternacht (BKW liefert dann nur noch morgen). Gute Stände darum vor 17 Uhr auf den gPlug übertragen.
 - Vorhandene Helfer: `chart_curves()`, `send_polyline(...)`, `value_range(...)`, `nice_range(...)`
   (runde Achsenstufen), `y_scale(...)`, `send_data_attr(...)` (Werte für den Cursor),
   Farbkonstanten `COL_...`, Datenzugriff `self.store.price(key, slot)` (1/10'000 CHF/kWh) und
