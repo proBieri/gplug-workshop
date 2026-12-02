@@ -142,7 +142,7 @@ wc = nil
 tasmota.gc()
 ```
 
-- **`get_string()` drops responses > 32 KB, and silently truncates them when the heap is fragmented** (chunked response, no error; seen at 65 kB free: 8.7 of 21 kB). For anything over a few kB use `wc.write_file("/file.json")` → bytes written or -1, then parse from flash in blocks with `f.read(2048)` (see `parse_file` in `app/spot.be`).
+- **`get_string()` drops responses > 32 KB, and silently truncates them when the heap is fragmented** (chunked response, no error; seen at 65 kB free: 8.7 of 21 kB). For anything over a few kB use `wc.write_file("/file.json")` → bytes written or -1, then parse from flash in blocks with `f.readbytes(2048).asstring()` (see `parse_file` in `app/spot.be`; not `f.read(n)`, see Gotchas).
 - HTTPS is insecure mode (no cert check) — fine for public read-only APIs. Cipher ECDHE_RSA_AES128_GCM_SHA256 only.
 - Redirects off by default: `wc.set_follow_redirects(true)`.
 - `GET()` blocks Tasmota for the duration of the request (several hundred ms). Acceptable a few times a day; never in a fast loop.

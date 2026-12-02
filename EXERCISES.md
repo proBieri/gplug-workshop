@@ -187,7 +187,8 @@ Der Starter läuft im Emulator, wenn möglich auch auf dem gPlug (Runbook deines
 
 1. Emulator läuft: `http://localhost:8080/` zeigt die Preislinie (sonst `docker compose up -d emulator`).
 2. Emulator antwortet mit `SpotStatus` (drei Tage in `Days`). **`HeapFree` notieren** (Ausgangswert im Emulator, z.B. 104;
-   auf dem gPlug zeigt *Auf gPlug hochladen* den echten Wert).
+   auf dem gPlug zeigt *Auf gPlug hochladen* den echten Wert). Im Emulator ist der Heap eine Schätzung: dort zählt der
+   Abstand zu diesem Ausgangswert, die 100-kB-Grenze gilt auf dem gPlug.
    ```sh
    ./brcmd.sh 'tasmota.cmd("SpotStatus")'
    ```
@@ -196,7 +197,8 @@ Der Starter läuft im Emulator, wenn möglich auch auf dem gPlug (Runbook deines
    ![Emulator-Bedienfeld: links die WebUI, rechts Auf gPlug übertragen, Zeitraffer, Simulation und Konsole](docs/emulator-bedienfeld.png)
 
 4. opencode starten: `./docker-run.sh` (ohne Docker: `opencode` im Repo-Ordner; Windows mit
-   PowerShell: `.\docker-run.ps1`).
+   PowerShell: `.\docker-run.ps1`). Ohne Docker fehlt `berry` für den Desktop-Test: in den Prompts
+   «umsetzen» Punkt 2 (`berry desktop_harness.be`) streichen, das Log nach dem Upload prüft dann.
 5. Prompts kopierst du aus diesem Dokument und fügst sie in opencode ein: macOS **Cmd+V**, Windows
    **Ctrl+V** oder Rechtsklick, Linux **Ctrl+Shift+V** (Ctrl+V fügt im Terminal nichts ein).
 
@@ -433,9 +435,10 @@ Aufgabe: Im Tageschart soll die eingespeiste Energie pro Viertelstunde (kWh) als
 hinter der Preislinie erscheinen.
 
 Vorgaben: Datenquelle self.store.energy_at(key, slot) (0.01 kWh, nil = Lücke). Kurzbuchstabe e,
-Farbe COL_ENERGY. Eine neue Achse links mit kWh von 0 bis Tagesmaximum (ausdrücklich erlaubt),
-Preisachse rechts unverändert. Legendeneintrag "Einspeisung" mit &#9632;, ein-/ausblendbar.
-Bestehende Helfer verwenden: chart_curves, value_range, y_scale. Kein JavaScript, nichts anderes
+Farbe COL_ENERGY. Eine neue Achse links mit kWh in runden Stufen von 0 bis knapp über das
+Tagesmaximum (ausdrücklich erlaubt), 0 kWh auf der 0-Rp-Linie, Preisachse rechts unverändert.
+Legendeneintrag "Einspeisung" mit &#9632;, ein-/ausblendbar. Bestehende Helfer verwenden:
+chart_curves, value_range, nice_range, y_scale. Kein JavaScript, nichts anderes
 ändern.
 
 Schreibe einen Plan: welche Methoden du änderst oder neu anlegst und wie du das Ergebnis prüfst
@@ -508,12 +511,12 @@ nicht» rät er.
 
 ```sh
 ./brcmd.sh 'tasmota.cmd("SpotStatus")'            # HeapFree nahe Ausgangswert
-./brcmd.sh 'tasmota.gc()'; ./brcmd.sh 'tasmota.memory("heap_free")'   # > 100 kB
+./brcmd.sh 'tasmota.gc()'; ./brcmd.sh 'tasmota.memory("heap_free")'   # gPlug > 100 kB, Emulator nahe Ausgangswert
 ```
 
 Browser: Seite **neu laden** (sonst fehlen Chart oder Cursor). Erwartet:
 
-- Grüne Balken tagsüber (Emulator: etwa 8 bis 17 Uhr, um 12 Uhr eine Delle vom Kochen), nachts keine.
+- Grüne Balken tagsüber (Emulator: etwa 8 bis 17 Uhr, um 12 Uhr eine Delle oder Lücke vom Kochen), nachts keine.
 - Achse links in kWh, Preisachse rechts unverändert, Legende mit «Einspeisung».
 - Summe der Balken ≈ «Einspeisung heute» in der Kopfzeile.
 
@@ -525,7 +528,8 @@ Browser: Seite **neu laden** (sonst fehlen Chart oder Cursor). Erwartet:
 > **falsche Skala** (Balken mit Preis-Skala gezeichnet und nur 1–2 Pixel hoch; Achse zeigt «30»
 > statt «0.30» kWh; Balkenhöhe passt nicht zur Achse).
 >
-> **Selbst nachrechnen:** Höchster Balken = Zahl oben an der kWh-Achse? Nachts 0?
+> **Selbst nachrechnen:** Höchster Balken knapp unter der obersten Zahl der kWh-Achse (runde
+> Stufe, z.B. Balken 0.23 kWh, Achse bis 0.25)? Nachts 0?
 > Summe ≈ «Einspeisung heute»? Stimmt eine Zahl nicht: mit konkreten Werten zurück an den
 > Agenten (🟢 BUILD).
 
@@ -626,7 +630,7 @@ Behebe nur diesen Fehler, lade neu hoch und lies das Log erneut.
 
 ```sh
 ./brcmd.sh 'tasmota.cmd("SpotStatus")'            # HeapFree nahe Ausgangswert
-./brcmd.sh 'tasmota.gc()'; ./brcmd.sh 'tasmota.memory("heap_free")'   # > 100 kB
+./brcmd.sh 'tasmota.gc()'; ./brcmd.sh 'tasmota.memory("heap_free")'   # gPlug > 100 kB, Emulator nahe Ausgangswert
 diff spot_schritt1.be app/spot.be | head -40      # wenige Stellen (oder git diff --stat)
 ```
 
@@ -689,8 +693,8 @@ und nach der Änderung (tasmota.gc(), dann heap_free). Liste im Plan jede Method
 > **🟢 BUILD** – wie in Schritt 1–2: «umsetzen» → Log → Heap und WebUI → sichern
 > (`cp app/spot.be spot_schritt3.be`).
 
-**Erwartet:** 3 Tage, Tagesnamen, 72 Balken, Preislinie in Stundenstufen. Heap höchstens ~2 kB
-tiefer als vorher.
+**Erwartet:** 3 Tage, Tagesnamen, 72 Balken, Preislinie in Stundenstufen. Heap höchstens ~3 kB
+tiefer als vorher (zwei neue Puffer und Methoden), danach stabil.
 
 > **⚠️ Kopieren statt umbauen** (`send_x_axis_3d`, `value_range2`): «Bau die bestehende Methode
 > um, lösche die Kopie.»
@@ -771,7 +775,8 @@ welche neu sind. Noch nichts ändern.
 > (`cp app/spot.be spot_schritt4.be`).
 
 **Erwartet:** Zielbild `docs/zielbild.jpg`: zwei Charts, Stunden übereinander, Σ = «Vergütung
-heute» + Vortage. Heap > 100 kB.
+heute» + Vortage. Heap auf dem gPlug > 100 kB; im Emulator stabil und höchstens ~8 kB unter dem
+Ausgangswert vom Starter.
 
 > **⚠️** Neue Schleife für die Vergütung statt Mitrechnen in `fill_hours`, oder kopierte
 > Zeichenmethoden fürs zweite Chart: ablehnen.
@@ -831,7 +836,7 @@ Voraussetzung: Schritt 4 fertig, sonst `cp app/steps/spot_4.be app/spot.be && ./
 > Zahlen, Messung von SVG-Grösse, Laufzeit und Heap.
 
 ```
-Lies in @app/spot.be den Abschnitt "F3  Chart" mit dem Kommentar "ERWEITERUNGSPUNKT Schritt 5".
+Lies in @app/spot.be den Abschnitt "F3  Chart" (fill_hours, send_polyline, send_bars, send_x_axis).
 
 Aufgabe: Beide Charts zeigen 2 Tage mit je 96 Viertelstunden (192 Werte) statt 3 Tage mit
 Stundenwerten. Tage: gestern + heute; sobald Preise für morgen da sind, heute + morgen (chart_start).
@@ -876,7 +881,9 @@ die Darstellung fasst zusammen.
 - x-Achse pro Tag: Marken 00/06/12/18, Tagesname; `data-d` mit einem Eintrag pro Tag. Unteres
   Chart: «Vergütung CHF/¼h». Cursor zeigt die Viertelstunde (`data-m` = 15).
 - **Kosten messen und melden**: Grösse von `/spot.svg` im Desktop-Harness (`SVG … bytes`),
-  Laufzeit von `fill_values` auf dem Gerät, Heap vor/nach. Grenzen: SVG < 16 kB, Heap > 100 kB.
+  Laufzeit von `fill_values` auf dem Gerät (im Emulator misst `tasmota.millis()` das Notebook und
+  zeigt ~0 ms; ohne gPlug weglassen), Heap vor/nach. Grenzen: SVG < 16 kB, Heap auf dem gPlug > 100 kB
+  (im Emulator: stabil nach mehrfachem Rendern).
 - Referenzwerte (`app/steps/spot_5.be`): Harness mit frischer `bkw.json` (nur der heutige Tag hat
   Werte) `SVG … bytes` ≈ 8800 (Schritt 4: ≈ 5000); im Emulator mit 2 vollen Tagen ≈ 13.6 kB,
   `fill_values` 57 ms auf dem C3, Heap 111 kB stabil nach mehrfachem Rendern.
