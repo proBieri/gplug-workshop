@@ -71,7 +71,7 @@ def _handle(req)
   elif op == "main"
     return {'html': _web("web_add_main_button", req.find('args'))}
   elif op == "sensor"
-    return {'html': _web("web_sensor", req.find('args'))}
+    return {'html': _emu.meter.web_rows() + _web("web_sensor", req.find('args'))}
   elif op == "http"
     return _http(req['path'], req.find('method', 'GET'), req.find('args'))
   elif op == "cmd"

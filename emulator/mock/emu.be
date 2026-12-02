@@ -277,6 +277,27 @@ class _EmuMeter
 
   def kwh(wh) return string.format("%i.%03i", wh / 1000, wh % 1000) end
 
+  # Zeilen des gPlug-Scripts im Sensorbereich der WebUI (wie SML: {s}Name{m}Wert{e}).
+  # Tasmota sendet die Sensoren vor den Berry-Treibern, also vor der App.
+  def web_rows()
+    var f = self.json_fragment()
+    if f == nil return "" end
+    var z = json.load("{" + f + "}")[self.prefix]
+    var kw = self.tarife || self.null_an
+    var units = {'Pi': kw ? 'kW' : 'W', 'Po': kw ? 'kW' : 'W', 'V1': 'V', 'V2': 'V', 'V3': 'V'}
+    var e = self.in_wh ? 'Wh' : 'kWh'
+    var keys = ['SMid', 'Pi', 'Po', 'V1', 'V2', 'V3', 'Ei', 'Eo'] + self.namen
+    var out = ""
+    for k: keys
+      if z.contains(k)
+        var u = units.find(k, k == 'SMid' ? '' : e)
+        var v = u == 'kWh' ? string.format("%.3f", z[k]) : str(z[k])
+        out += "{s}" + self.prefix + " " + k + "{m}" + v + (u != '' ? " " + u : "") + "{e}"
+      end
+    end
+    return out
+  end
+
   # JSON-Fragment ohne äussere Klammern, z.B. "z":{...}
   def json_fragment()
     if !self.enabled return nil end
