@@ -16,7 +16,9 @@ Begriffe und Abkürzungen aus dem Workshop.
 | **Heap / `HeapFree`** | Freier Arbeitsspeicher des Geräts. Soll über 100 kB bleiben. |
 | **BKW** | Energieversorger, dessen API die dynamischen Einspeisetarife liefert. |
 | **Einspeisetarif / Spotpreis** | Vergütung pro kWh für ins Netz eingespeisten Strom, hier pro Viertelstunde. |
-| **Einspeisung** | Ins Netz abgegebene Energie (Export-Zählerstand `z.Eo`). |
+| **Einspeisung** | Ins Netz abgegebene Energie (Export-Zählerstand `z.Eo`, bei Doppeltarif `z.Eo1` + `z.Eo2`). |
+| **Bezug** | Aus dem Netz bezogene Energie (Import-Zählerstand `z.Ei`); Bonus-Übung «Bezug anzeigen». |
+| **Doppeltarif / Tarifregister** | Zähler mit Hoch- und Niedertarif: liefern `Eo1`/`Eo2` bzw. `Ei1`/`Ei2`, manche ohne Summe `Eo`/`Ei`. Die App addiert dann die beiden Register. |
 | **Vergütung** | Einspeisung × Tarif, in CHF. |
 | **kWh** | Kilowattstunde, Einheit der Energie. |
 | **¼-h / Viertelstunde** | Zeitraster der Preise und Messwerte (96 Werte pro Tag). |
@@ -36,6 +38,7 @@ Begriffe und Abkürzungen aus dem Workshop.
 | **Starter** | Ausgangsstand der Übung in `app/spot.be`: Chart zeigt nur die Spotpreis-Linie eines Tages. |
 | **Referenz-App** | Endstand nach Schritt 4: 3 Tage, Einspeisung, Negativpreise, Vergütungs-Chart (`app/steps/spot_4.be`). |
 | **Schritt 5** | Zusatz für Fortgeschrittene nach der Referenz-App: 2 Tage mit je 96 Viertelstundenwerten statt Stundenwerten, Preis als Treppenlinie (`app/steps/spot_5.be`). |
+| **Musterlösung** | Fertiger Stand einer Bonus-Übung (`app/steps/bonus_*/spot.be`), z.B. `bonus_alle` mit allen Optionen. |
 | **Checkpoint** | Fertiger Stand nach einem Schritt (`app/steps/spot_N.be`), zum Aufholen nach `app/spot.be` kopieren. |
 | **Coding-Agent** | KI-Assistent, der Code liest, ändert und Werkzeuge (Shell, Dateien) aufruft. |
 | **opencode** | Open-Source-Coding-Agent, der im Workshop verwendet wird. |
