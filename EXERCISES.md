@@ -978,6 +978,11 @@ Behebe nur diesen Fehler, lade neu hoch und lies das Log erneut.
 Musterlösung mit allen Optionen (Schritte 1, 2, 4, 5 und die Bonus-Übungen Bezug, Persistenz,
 CSV-Stunden; ohne Shelly/MQTT): `app/steps/bonus_alle/spot.be`.
 
+> **⚠️ Alle Optionen zusammen passen nicht auf jeden gPlug.** Gemessen auf einem gPlug mit
+> gPlug-Script: 60 kB frei statt 88 kB im Emulator. Unter 70 kB ruft die App keine Preise ab
+> (`SpotStatus` zeigt `LastFetch: übersprungen, heap … kB`). Darum auf dem Gerät nach jedem
+> Bonus `SpotStatus` prüfen und lieber einzelne Optionen wählen.
+
 </details>
 
 ## Checkliste Abschlussrunde

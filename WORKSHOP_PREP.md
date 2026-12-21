@@ -175,11 +175,13 @@ Testgerät nach einer Agent-Sitzung mit 14 Upload-Zyklen bei 64 kB Heap (statt ~
 | Abruf neu (`write_file` + `f.readbytes(2048)`) | 0 kB | — |
 | HTTPS klein, Datei-Upload | 0 kB | — |
 
+Befund 21.12.2026 (10.0.40.50, `app/steps/bonus_alle/spot.be` v0.17.0): `HeapFree` 56 kB, nach `gc` 60 kB, jeder Preisabruf übersprungen (`fetch_min_heap` 70 kB), heute ohne Preise. Der Emulator schätzte 88 kB, also rund 28 kB zu viel; vermutlich belegt das gPlug-Script mit SML-Treiber diesen Speicher (nicht gemessen). Für Reserve-Geräte und Demos nicht `bonus_alle`, sondern `spot_4`/`spot_5` aufspielen.
+
 Massnahmen: `parse_file` liest mit `readbytes`; `upload.sh` prüft nach `BrRestart` den Heap und startet unter 100 kB (`MIN_HEAP`, früher 80 kB) das Gerät neu; Cheat-Sheet und `AGENTS.md` nennen beide Fallen. Lehrinhalt für Block 2e: Agent-Sitzung zeigt, wie 14 Iterationen das Gerät leise aushungern.
 
 ## 6. Vor Ort
 
-- [ ] 4 Reserve-gPlugs mit Firmware + Referenz-App (für defekte/alte Geräte).
+- [ ] 4 Reserve-gPlugs mit Firmware + Referenz-App (für defekte/alte Geräte); nicht `bonus_alle` (zu wenig Heap, siehe 5a).
 - [ ] 2 Ersatz-USB-Kabel (Daten, nicht nur Laden), 1 Notebook mit esptool, Chrome und USB-Treibern (CH340/CP210x) als Flash-Station.
 - [ ] WLAN-Zettel pro Tisch (nur WLAN, Key steckt im Image), Beamer, Verlängerungskabel.
 - [ ] Helfer-Notebooks gemäss Deliverable 14 (gPlug-Firmware, `bkw.json`).

@@ -125,7 +125,8 @@ App selbst und addiert die Tarifregister.
 - `app/steps/bonus_bezug/spot.be` – Musterlösung Bonus «Bezug anzeigen» (auf Schritt 1, Chart in
   zwei Feldern); `app/steps/bonus_persistenz/spot.be` – Bonus «Daten über Neustart retten», baut auf
   `bonus_bezug` auf; `app/steps/bonus_alle/spot.be` – alle Optionen (Schritte 1, 2, 4, 5, Bonus
-  Bezug, Persistenz, CSV-Stunden). Von Hand gepflegt, `tools/make_steps.py` kennt sie nicht.
+  Bezug, Persistenz, CSV-Stunden; auf einem gPlug mit gPlug-Script zu wenig Heap für den
+  Preisabruf, siehe `INTENT.md`). Von Hand gepflegt, `tools/make_steps.py` kennt sie nicht.
   Hochladen mit `./upload.sh app/steps/bonus_bezug/spot.be` (Dateiname muss `spot.be` bleiben).
 - `RUNBOOK_WINDOWS.md`, `RUNBOOK_MACOS.md`, `RUNBOOK_LINUX.md` – Schritte 2 und 4–6 sind in allen
   drei gleich; Änderungen dort in allen dreien nachführen.
